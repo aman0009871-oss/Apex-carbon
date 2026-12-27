@@ -1994,9 +1994,24 @@
       let trackLength = 1000;
       let trackSamples = [];
 
+      function getDesiredTrackWidth(lvlIdx) {
+        const lvl = LEVELS[lvlIdx] || LEVELS[0];
+        const baseW = lvl.trackWidth || 20.5;
+        const isWideMp = !!(typeof mp !== 'undefined' && mp && mp.roomCode && Number(mp.maxPlayers) >= 5);
+        return isWideMp ? (baseW + 9.5) : baseW;
+      }
+
+      function syncTrackWidthForRoom() {
+        const desired = getDesiredTrackWidth(state.currentLevelIndex);
+        if (Math.abs(desired - TRACK_WIDTH) > 0.25 && typeof rebuildCircuitForLevel === 'function') {
+          rebuildCircuitForLevel(state.currentLevelIndex);
+          if (typeof placeGrid === 'function') placeGrid();
+        }
+      }
+
       function initTrackCurveForLevel(lvlIdx) {
         const lvl = LEVELS[lvlIdx] || LEVELS[0];
-        TRACK_WIDTH = lvl.trackWidth || 20.5;
+        TRACK_WIDTH = getDesiredTrackWidth(lvlIdx);
         const pts = lvl.points.map(([x, z]) => new THREE.Vector3(x, 0, z));
         trackCurve = new THREE.CatmullRomCurve3(pts, true, 'catmullrom', 0.48);
         trackLength = trackCurve.getLength();
@@ -6012,6 +6027,147 @@
       }
 
       // --- MODEL 1: APEX GT-R (Sculpted Mid-Engine V12 Supercar — 100% Original & Copyright-Free) ---
+      // Shared Additive Emissive Bloom Halo Texture (HDR-style glow on mobile & desktop at 60 FPS!)
+      function createEmissiveBloomHaloTexture() {
+        const c = document.createElement('canvas');
+        c.width = 128; c.height = 128;
+        const ctx = c.getContext('2d');
+        const g = ctx.createRadialGradient(64, 64, 0, 64, 64, 64);
+        g.addColorStop(0.00, 'rgba(255, 255, 255, 1.0)');
+        g.addColorStop(0.18, 'rgba(210, 245, 255, 0.92)');
+        g.addColorStop(0.45, 'rgba(56, 189, 248, 0.45)');
+        g.addColorStop(0.75, 'rgba(37, 99, 235, 0.14)');
+        g.addColorStop(1.00, 'rgba(0, 0, 0, 0.0)');
+        ctx.fillStyle = g;
+        ctx.fillRect(0, 0, 128, 128);
+        const tex = new THREE.CanvasTexture(c);
+        tex.needsUpdate = true;
+        return tex;
+      }
+      const sharedNitroBloomTex = createEmissiveBloomHaloTexture();
+
+      // Volumetric Plasma Nitro Flame Assembly (GLSL Animated Plasma Core + Outer Ion Sheath + Emissive Bloom Sprites — ZERO plastic cone look!)
+      function createVolumetricNitroFlame(x, y, z, radius, length) {
+        const r = radius || 0.13;
+        const len = length || 1.45;
+        const group = new THREE.Group();
+        group.position.set(x, y, z);
+        group.visible = false;
+
+        const uniforms = {
+          uTime: { value: 0 },
+          uMode: { value: 0.0 }, // 0 = N2O cyan-blue plasma, 1 = orange-gold backfire
+          uIntensity: { value: 1.0 }
+        };
+
+        const flameMat = new THREE.ShaderMaterial({
+          uniforms,
+          transparent: true,
+          depthWrite: false,
+          blending: THREE.AdditiveBlending,
+          side: THREE.DoubleSide,
+          vertexShader: `
+            varying vec2 vUv;
+            varying vec3 vNormalDir;
+            varying vec3 vViewDir;
+            uniform float uTime;
+            void main() {
+              vUv = uv;
+              vec3 pos = position;
+              float axial = clamp(uv.y, 0.0, 1.0);
+              // Subtle high-frequency plasma flutter along the jet
+              float flutter = sin(pos.z * 14.0 - uTime * 52.0) * 0.022 * (1.0 - axial);
+              pos.x += flutter;
+              pos.y += cos(pos.z * 16.0 - uTime * 48.0) * 0.018 * (1.0 - axial);
+              vec4 mvPos = modelViewMatrix * vec4(pos, 1.0);
+              vNormalDir = normalize(normalMatrix * normal);
+              vViewDir = normalize(-mvPos.xyz);
+              gl_Position = projectionMatrix * mvPos;
+            }
+          `,
+          fragmentShader: `
+            varying vec2 vUv;
+            varying vec3 vNormalDir;
+            varying vec3 vViewDir;
+            uniform float uTime;
+            uniform float uMode;
+            uniform float uIntensity;
+            void main() {
+              // uv.y = 1 near exhaust nozzle, 0 at flame tip
+              float base = clamp(vUv.y, 0.0, 1.0);
+              float radial = pow(abs(dot(normalize(vNormalDir), normalize(vViewDir))), 0.65);
+              float wave1 = sin(base * 22.0 + uTime * 58.0 + vUv.x * 12.566) * 0.5 + 0.5;
+              float wave2 = sin(base * 38.0 + uTime * 82.0 - vUv.x * 6.283) * 0.5 + 0.5;
+              float turb = 0.65 + 0.35 * (wave1 * 0.6 + wave2 * 0.4);
+              float coreMask = smoothstep(0.18, 0.95, base) * pow(radial, 1.15);
+              float edgeFade = smoothstep(0.0, 0.35, base) * (1.0 - smoothstep(0.88, 1.0, base) * 0.35);
+
+              // Electric N2O Cyan-Blue Plasma vs Fiery Orange Backfire
+              vec3 n2oOuter = vec3(0.08, 0.45, 1.0);
+              vec3 n2oMid   = vec3(0.22, 0.90, 1.0);
+              vec3 n2oCore  = vec3(1.0, 1.0, 1.0);
+
+              vec3 fireOuter = vec3(0.95, 0.22, 0.04);
+              vec3 fireMid   = vec3(1.0, 0.62, 0.12);
+              vec3 fireCore  = vec3(1.0, 0.96, 0.80);
+
+              vec3 cOuter = mix(n2oOuter, fireOuter, uMode);
+              vec3 cMid   = mix(n2oMid, fireMid, uMode);
+              vec3 cCore  = mix(n2oCore, fireCore, uMode);
+
+              vec3 col = mix(cOuter, cMid, smoothstep(0.15, 0.72, base * turb));
+              col = mix(col, cCore, smoothstep(0.45, 0.92, coreMask));
+              float alpha = edgeFade * radial * turb * uIntensity * 0.92;
+              if (alpha < 0.01) discard;
+              gl_FragColor = vec4(col * (1.15 + 0.45 * coreMask), alpha);
+            }
+          `
+        });
+
+        // Outer open-ended plasma plume (tapers from nozzle to fiery tip along +Z)
+        const outerGeo = new THREE.CylinderGeometry(r * 0.10, r * 0.95, len, 14, 6, true);
+        outerGeo.rotateX(Math.PI / 2);
+        outerGeo.translate(0, 0, len * 0.5);
+        const outerMesh = new THREE.Mesh(outerGeo, flameMat);
+        outerMesh.renderOrder = 12;
+        group.add(outerMesh);
+
+        // Tighter incandescent inner core jet
+        const innerGeo = new THREE.CylinderGeometry(r * 0.04, r * 0.48, len * 0.68, 10, 4, true);
+        innerGeo.rotateX(Math.PI / 2);
+        innerGeo.translate(0, 0, len * 0.34);
+        const innerMesh = new THREE.Mesh(innerGeo, flameMat);
+        innerMesh.renderOrder = 13;
+        group.add(innerMesh);
+
+        // Emissive Bloom Halo Sprite right at exhaust tip + soft trailing bloom
+        const bloomMat = new THREE.SpriteMaterial({
+          map: sharedNitroBloomTex,
+          color: 0x38e8ff,
+          transparent: true,
+          opacity: 0.88,
+          blending: THREE.AdditiveBlending,
+          depthWrite: false
+        });
+        const nozzleBloom = new THREE.Sprite(bloomMat);
+        nozzleBloom.position.set(0, 0, 0.08);
+        nozzleBloom.scale.set(0.78, 0.78, 1);
+        nozzleBloom.renderOrder = 14;
+        group.add(nozzleBloom);
+
+        const trailBloom = new THREE.Sprite(bloomMat);
+        trailBloom.position.set(0, 0, len * 0.42);
+        trailBloom.scale.set(0.62, 0.62, 1);
+        trailBloom.renderOrder = 14;
+        group.add(trailBloom);
+
+        group.userData.nitroUniforms = uniforms;
+        group.userData.bloomMat = bloomMat;
+        group.userData.nozzleBloom = nozzleBloom;
+        group.userData.trailBloom = trailBloom;
+        return group;
+      }
+
       function buildHypercar(paintConfig, isPlayer) {
         const root = new THREE.Group();
         const bodyGroup = new THREE.Group();
@@ -6226,12 +6382,10 @@
           bodyGroup.add(skirt, canard, hlHousing, drl);
         }
 
-        // 7. Twin Nitro Exhaust Flames aligned to quad exhausts
+        // 7. Twin Volumetric Plasma Nitro Exhausts with Emissive Bloom
         const nitroFlames = [];
         for (const side of [-1, 1]) {
-          const fGeo = new THREE.ConeGeometry(0.085, 0.95, 10); fGeo.rotateX(Math.PI / 2);
-          const flame = new THREE.Mesh(fGeo, new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.92 }));
-          flame.position.set(side * 0.49, 0.37, 2.86); flame.visible = false;
+          const flame = createVolumetricNitroFlame(side * 0.49, 0.37, 2.38, 0.13, 1.55);
           bodyGroup.add(flame); nitroFlames.push(flame);
         }
 
@@ -6304,9 +6458,8 @@
         const tailBar = new THREE.Mesh(new THREE.BoxGeometry(2.08, 0.065, 0.09), tailMat); tailBar.position.set(0, 0.68, 2.42); bodyGroup.add(tailBar);
         const nitroFlames = [];
         for (const side of [-1, 1]) {
-          const fGeo = new THREE.ConeGeometry(0.095, 1.05, 10); fGeo.rotateX(Math.PI / 2);
-          const flame = new THREE.Mesh(fGeo, new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.92 }));
-          flame.position.set(side * 0.20, 0.46, 2.90); flame.visible = false; bodyGroup.add(flame); nitroFlames.push(flame);
+          const flame = createVolumetricNitroFlame(side * 0.20, 0.46, 2.38, 0.14, 1.58);
+          bodyGroup.add(flame); nitroFlames.push(flame);
         }
 
         const { wheels, frontPivots } = attachPrecisionWheels(
@@ -6375,9 +6528,8 @@
         });
         const nitroFlames = [];
         for (const side of [-1, 1]) {
-          const fGeo = new THREE.ConeGeometry(0.10, 1.0, 10); fGeo.rotateX(Math.PI / 2);
-          const flame = new THREE.Mesh(fGeo, new THREE.MeshBasicMaterial({ color: 0xf97316, transparent: true, opacity: 0.92 }));
-          flame.position.set(side * 0.56, 0.30, 2.75); flame.visible = false; bodyGroup.add(flame); nitroFlames.push(flame);
+          const flame = createVolumetricNitroFlame(side * 0.56, 0.30, 2.32, 0.14, 1.52);
+          bodyGroup.add(flame); nitroFlames.push(flame);
         }
 
         const { wheels, frontPivots } = attachPrecisionWheels(
@@ -6478,7 +6630,7 @@
 
         const alloyRimMat = new THREE.MeshStandardMaterial({ color: 0xc8d2e0, metalness: 0.90, roughness: 0.20, envMapIntensity: 0.85 });
         const tireRubberMat = new THREE.MeshStandardMaterial({ color: 0x161922, metalness: 0.08, roughness: 0.78, envMapIntensity: 0.25 });
-        const redDecoMat = new THREE.MeshStandardMaterial({ color: 0xdc1424, metalness: 0.45, roughness: 0.26, envMapIntensity: 0.45 });
+        const redDecoMat = new THREE.MeshStandardMaterial({ color: baseColor.clone(), metalness: 0.45, roughness: 0.26, envMapIntensity: 0.45 });
 
         // Keep paint rich & deep (no milky white sky glare)
         paintMat.envMapIntensity = 0.50;
@@ -6647,15 +6799,13 @@
         carClone.updateMatrixWorld(true);
 
         const nitroFlames = [];
-        const rearZ = Math.max(2.20, (box.max.z - center.z) + 0.18);
+        const rearZ = Math.max(2.05, (box.max.z - center.z) - 0.04);
         for (const side of [-1, 1]) {
-          const fGeo = new THREE.ConeGeometry(0.085, 0.92, 10); fGeo.rotateX(Math.PI / 2);
-          const flame = new THREE.Mesh(fGeo, new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.9 }));
-          flame.position.set(side * 0.34, 0.34, rearZ); flame.visible = false;
+          const flame = createVolumetricNitroFlame(side * 0.34, 0.34, rearZ, 0.13, 1.52);
           bodyGroup.add(flame); nitroFlames.push(flame);
         }
 
-        return { root, bodyGroup, paintMat, tailMat, rotorMat, wheels, frontPivots, nitroFlames };
+        return { root, bodyGroup, paintMat, accentMat: redDecoMat, tailMat, rotorMat, wheels, frontPivots, nitroFlames };
       }
 
       // =========================================================================
@@ -6718,16 +6868,20 @@
 
       function setPlayerCarModel(type) {
         updateModelButtons(type);
+        const inOnlineRoom = !!(typeof mp !== 'undefined' && mp && mp.roomCode);
+        const basePaint = PAINTS[state.paintIndex] || PAINTS[0];
+        const activePaint = (inOnlineRoom && mp.myRoomPaint) ? Object.assign({}, basePaint, { hex: mp.myRoomPaint }) : basePaint;
         const pPos = player.visual.root.position.clone();
         const pRot = player.visual.root.rotation.clone();
         scene.remove(player.visual.root);
-        player.visual = buildCarByType(type, PAINTS[state.paintIndex], true);
+        player.visual = buildCarByType(type, activePaint, true);
         player.visual.root.position.copy(pPos);
         player.visual.root.rotation.copy(pRot);
         scene.add(player.visual.root);
         applyDynamicEnvToPlayer();
+        if (inOnlineRoom && mp.myRoomPaint) applyPlayerRoomColor(mp.myRoomPaint);
 
-        // ALL 3 AI rivals use the active 100% copyright-safe supercar!
+        // ALL 3 AI rivals use the active 100% copyright-safe supercar (ALWAYS hidden in online multiplayer rooms!)
         const aiType = (type === 'concept' && loadedConceptTemplate) ? 'concept' : ((type === 'real' && loadedRealTemplate) ? 'real' : 'proto');
         const aiTypes = [aiType, aiType, aiType];
         aiCars.forEach((ai, i) => {
@@ -6737,6 +6891,10 @@
           ai.visual = buildCarByType(aiTypes[i % aiTypes.length], PAINTS[aiPaintIndices[i]], false);
           ai.visual.root.position.copy(aPos);
           ai.visual.root.rotation.copy(aRot);
+          if (inOnlineRoom) {
+            ai.visual.root.visible = false;
+            ai.visual.root.position.set(0, -999, 0);
+          }
           scene.add(ai.visual.root);
         });
       }
@@ -7363,10 +7521,12 @@
       // 10. PHYSICS, AI & DYNAMIC RUNNING EFFECTS
       // =========================================================================
       function placeGrid() {
-        const inOnlineRoom = !!(typeof mp !== 'undefined' && mp.roomCode);
+        const inOnlineRoom = !!(typeof mp !== 'undefined' && mp && mp.roomCode);
         const mySlot = inOnlineRoom ? Math.max(0, Math.min(5, Number(mp.mySlotIndex) || 0)) : 0;
-        const behindMe = inOnlineRoom ? (6 + Math.floor(mySlot / 2) * 4) : 12;
-        const laneMe = inOnlineRoom ? (mySlot % 2 === 0 ? -3.1 : 3.1) : -2.8;
+        const isWide6P = inOnlineRoom && Number(mp.maxPlayers) >= 5;
+        const wideLanes = [-5.8, 0.0, 5.8];
+        const behindMe = inOnlineRoom ? (isWide6P ? (6 + Math.floor(mySlot / 3) * 5) : (6 + Math.floor(mySlot / 2) * 4)) : 12;
+        const laneMe = inOnlineRoom ? (isWide6P ? wideLanes[mySlot % 3] : (mySlot % 2 === 0 ? -3.1 : 3.1)) : -2.8;
         const startIdx = (TRACK_SAMPLES - behindMe + TRACK_SAMPLES) % TRACK_SAMPLES;
         const s0 = trackSamples[startIdx];
         player.pos.copy(s0.pos).addScaledVector(s0.right, laneMe);
@@ -7394,12 +7554,16 @@
         player.visual.root.rotation.set(0, player.heading, 0);
         if (typeof camHeading !== 'undefined') { camHeading = player.heading; camSideSwing = 0; }
 
+        if (inOnlineRoom && typeof mp !== 'undefined' && mp && mp.myRoomPaint) {
+          applyPlayerRoomColor(mp.myRoomPaint);
+        }
         const activeLvl = LEVELS[state.currentLevelIndex] || LEVELS[0];
         aiCars.forEach((ai, i) => {
           if (ai.visual && ai.visual.root) ai.visual.root.visible = !inOnlineRoom;
           if (inOnlineRoom) {
             ai.speed = 0;
             ai.raceDist = -999999;
+            if (ai.visual && ai.visual.root) ai.visual.root.position.set(0, -999, 0);
             return;
           }
           const behindSamples = 9 - i * 3;
@@ -7697,8 +7861,8 @@
           player.vy -= 25.0 * dt;
           player.y += player.vy * dt;
           player.airTime += dt;
-          // Manual mid-air trick trigger if no auto-stunt active
-          if (!player.stuntMode && player.y > 1.8 && (input.drift || input.nitro)) {
+          // Manual mid-air trick trigger only when high enough with safe airtime remaining
+          if (!player.stuntMode && player.y > 2.4 && player.vy > -2.5 && (input.drift || input.nitro)) {
             player.stuntMode = input.drift ? 'spin' : 'roll';
             player.stuntRollDir = 1;
             player.nitro = Math.min(100, player.nitro + 35);
@@ -7744,6 +7908,16 @@
           }
         } else {
           player.y = onRampY;
+          player.vy = 0;
+          player.airTime = 0;
+          if (player.stuntMode || player.stuntRoll !== 0 || player.stuntYaw !== 0) {
+            player.stuntMode = null;
+            player.stuntRoll = 0;
+            player.stuntYaw = 0;
+            player.visual.bodyGroup.rotation.z = 0;
+            player.visual.bodyGroup.position.x = 0;
+            player.visual.bodyGroup.position.y = 0;
+          }
         }
 
         // Aerial Stunt Ring Checkpoint detection + smooth rotation
@@ -7771,20 +7945,23 @@
         const targetRoll = -player.steerAngle * speedNorm * 0.19 - player.driftFactor * 0.14 + (player.crashRoll || 0) + onRampBank;
         const shiftKick = backfireTimer > 0 ? -0.022 : 0;
         const targetPitch = (player.isNitro ? -0.055 : (throttleOn && !input.down ? -0.034 : (input.down && player.speed > 4 ? 0.058 : 0))) + shiftKick + (player.crashPitch || 0) + airPitch;
-        if (player.stuntMode === 'roll') {
-          // Center-of-mass compensated 360° barrel roll (zero awkward sideways swing!)
+        const roadBump = Math.sin(nowSec * (9 + speedNorm * 13)) * (0.002 + speedNorm * 0.0055);
+        if (player.stuntMode === 'roll' && player.y > onRampY + 0.12) {
+          // Center-of-mass compensated 360° barrel roll (zero awkward sideways swing or ground clip!)
           const rAng = player.stuntRoll * (player.stuntRollDir || 1);
           player.visual.bodyGroup.rotation.z = rAng;
           player.visual.bodyGroup.position.x = Math.sin(rAng) * 0.65;
           player.visual.bodyGroup.position.y = (1.0 - Math.cos(rAng)) * 0.65;
         } else {
-          player.visual.bodyGroup.rotation.z += (targetRoll - player.visual.bodyGroup.rotation.z) * Math.min(1, dt * 11);
+          if (Math.abs(player.visual.bodyGroup.rotation.z) > 0.55) {
+            player.visual.bodyGroup.rotation.z = 0;
+          } else {
+            player.visual.bodyGroup.rotation.z += (targetRoll - player.visual.bodyGroup.rotation.z) * Math.min(1, dt * 11);
+          }
           player.visual.bodyGroup.position.x *= Math.max(0, 1 - dt * 12);
+          player.visual.bodyGroup.position.y = roadBump;
         }
         player.visual.bodyGroup.rotation.x += (targetPitch - player.visual.bodyGroup.rotation.x) * Math.min(1, dt * 11);
-        // Smooth, subtle suspension heave (zero high-frequency flicker!)
-        const roadBump = Math.sin(nowSec * (9 + speedNorm * 13)) * (0.002 + speedNorm * 0.0055);
-        player.visual.bodyGroup.position.y = roadBump;
 
         const wheelRot = (player.speed * dt) / 0.36;
         player.visual.wheels.forEach(w => { w.rotation.x -= wheelRot; });
@@ -7802,16 +7979,44 @@
         if (backfireTimer > 0) backfireTimer = Math.max(0, backfireTimer - dt);
 
         const sinH = Math.sin(player.heading), cosH = Math.cos(player.heading);
-        brakeGlowLight.position.set(player.pos.x + sinH * 2.4, 0.75, player.pos.z + cosH * 2.4);
-        brakeGlowLight.intensity = (input.down || isDrifting) ? 3.2 : 0.65;
+        const showFlame = player.isNitro || backfireTimer > 0;
+        const bloomMul = Math.max(0.35, Math.min(1.8, (state.bloomStrength || 0.55) * 1.45));
+        brakeGlowLight.position.set(player.pos.x + sinH * 2.55, 0.68, player.pos.z + cosH * 2.55);
+        if (player.isNitro) {
+          brakeGlowLight.color.setHex(0x38e8ff);
+          brakeGlowLight.intensity = (5.2 + Math.random() * 2.2) * bloomMul;
+        } else if (backfireTimer > 0) {
+          brakeGlowLight.color.setHex(0xff7b1a);
+          brakeGlowLight.intensity = 4.6 * bloomMul;
+        } else {
+          brakeGlowLight.color.setHex(0xff1e38);
+          brakeGlowLight.intensity = (input.down || isDrifting) ? 3.4 : 0.75;
+        }
 
         player.visual.tailMat.color.setHex(input.down ? 0xff4d6d : 0xd90429);
-        const showFlame = player.isNitro || backfireTimer > 0;
+        const nitroNowSec = performance.now() * 0.001;
         player.visual.nitroFlames.forEach(f => {
           f.visible = showFlame;
           if (showFlame) {
-            f.material.color.setHex(player.isNitro ? 0x38bdf8 : 0xff7b00);
-            f.scale.set(1, 1, (player.isNitro ? 0.9 : 0.45) + Math.random() * 0.65);
+            const u = f.userData && f.userData.nitroUniforms;
+            if (u) {
+              u.uTime.value = nitroNowSec;
+              u.uMode.value = player.isNitro ? 0.0 : 1.0;
+              u.uIntensity.value = (player.isNitro ? 1.15 : 0.95) * bloomMul;
+            }
+            const bm = f.userData && f.userData.bloomMat;
+            if (bm) {
+              bm.color.setHex(player.isNitro ? 0x38e8ff : 0xff8c24);
+              bm.opacity = Math.min(1.0, (player.isNitro ? 0.85 : 0.72) * bloomMul);
+            }
+            const nb = f.userData && f.userData.nozzleBloom;
+            const tb = f.userData && f.userData.trailBloom;
+            const pulse = 0.88 + Math.random() * 0.32;
+            if (nb) nb.scale.set(0.86 * pulse * bloomMul, 0.86 * pulse * bloomMul, 1);
+            if (tb) tb.scale.set(0.66 * pulse * bloomMul, 0.66 * pulse * bloomMul, 1);
+            const lenScale = (player.isNitro ? 0.95 : 0.48) + Math.random() * 0.55;
+            const widScale = (player.isNitro ? 1.02 : 0.85) + Math.random() * 0.16;
+            f.scale.set(widScale, widScale, lenScale);
           }
         });
 
@@ -7924,7 +8129,7 @@
       }
 
       function updateAI(dt) {
-        if (typeof mp !== 'undefined' && mp.roomCode) return;
+        if (typeof mp !== 'undefined' && mp && mp.roomCode) return;
         aiCars.forEach(ai => {
           const tanNow = trackCurve.getTangentAt(ai.t);
           const tanAhead = trackCurve.getTangentAt((ai.t + 0.03) % 1);
@@ -8156,10 +8361,10 @@
         const speedBlur = (state.mode === 'racing' && player.isNitro)
           ? Math.max(0, (kmh - 120) / 180) * state.motionBlurStrength * 0.9
           : 0.0;
-        const usePost = !isMobilePerf && speedBlur > 0.05;
+        const usePost = !isMobilePerf && (speedBlur > 0.05 || (player.isNitro && state.bloomStrength > 0.05));
         if (usePost) {
           postUniforms.uBlurStrength.value = Math.min(1.2, speedBlur);
-          postUniforms.uBloomStrength.value = state.bloomStrength * 0.6;
+          postUniforms.uBloomStrength.value = state.bloomStrength * (player.isNitro ? 1.45 : 0.85);
           postUniforms.uVolFogStrength.value = state.volFogStrength;
           postUniforms.uContrast.value = state.contrast;
           postUniforms.uTime.value = performance.now() * 0.001;
@@ -8202,7 +8407,7 @@
         }
         ctx.closePath(); ctx.stroke();
 
-        if (typeof mp !== 'undefined' && mp.roomCode) {
+        if (typeof mp !== 'undefined' && mp && mp.roomCode) {
           Object.values(mp.remotes || {}).forEach(r => {
             if (!r.mesh || !r.mesh.root) return;
             const p = r.mesh.root.position;
@@ -8295,9 +8500,19 @@
       function applyPaint(index) {
         state.paintIndex = index;
         const p = PAINTS[index];
-        player.visual.paintMat.color.set(p.hex);
+        if (typeof mp !== 'undefined' && mp && mp.roomCode && mp.playersRef && mp.uid) {
+          try { mp.playersRef.child(mp.uid).update({ preferredPaint: p.hex }); } catch (e) {}
+        }
+        const effectiveHex = (typeof mp !== 'undefined' && mp && mp.roomCode && mp.myRoomPaint) ? mp.myRoomPaint : p.hex;
+        player.visual.paintMat.color.set(effectiveHex);
+        if (player.visual.paintMat.emissive) player.visual.paintMat.emissive.copy(player.visual.paintMat.color).multiplyScalar(0.07);
         player.visual.paintMat.metalness = p.metalness;
         player.visual.paintMat.roughness = p.roughness;
+        player.visual.paintMat.needsUpdate = true;
+        if (player.visual.accentMat && player.visual.accentMat.color) {
+          player.visual.accentMat.color.set(effectiveHex);
+          player.visual.accentMat.needsUpdate = true;
+        }
         document.querySelectorAll('.paint-swatch').forEach(el => {
           el.classList.toggle('selected', Number(el.dataset.idx) === index);
         });
@@ -8311,7 +8526,7 @@
         document.getElementById('countdownOverlay').classList.remove('hidden');
         state.mode = 'countdown';
         state.countdownTimer = 3.2;
-        if (typeof mp !== 'undefined' && mp.roomCode) {
+        if (typeof mp !== 'undefined' && mp && mp.roomCode) {
           mp.hadOpponentsInRace = Object.keys(mp.remotes || {}).length > 0;
         } else if (typeof mp !== 'undefined') {
           mp.hadOpponentsInRace = false;
@@ -8408,7 +8623,7 @@
         let rank = 1;
         if (forfeitWin) {
           rank = 1;
-        } else if (typeof mp !== 'undefined' && mp.roomCode) {
+        } else if (typeof mp !== 'undefined' && mp && mp.roomCode) {
           Object.values(mp.remotes || {}).forEach(r => { if ((r.raceDist || -99999) > player.raceDist) rank++; });
         } else {
           aiCars.forEach(ai => { if (ai.raceDist > player.raceDist) rank++; });
@@ -8478,7 +8693,7 @@
         } else if (rankBox) {
           rankBox.classList.add('hidden');
         }
-        if (typeof mp !== 'undefined' && mp.roomCode && forfeitWin) {
+        if (typeof mp !== 'undefined' && mp && mp.roomCode && forfeitWin) {
           try { leaveMpRoom(true); } catch (e) {}
         }
         document.getElementById('finishTime').textContent = formatTime(state.raceTime);
@@ -9034,6 +9249,15 @@
             spawnVolumetricSmoke(player.pos.x, 0.9, player.pos.z, (Math.random() - 0.5) * 1.5, 1.8, (Math.random() - 0.5) * 1.5, 0.72);
           }
         }
+        if (typeof mp !== 'undefined' && mp && mp.roomCode) {
+          for (let aiIdx = 0; aiIdx < aiCars.length; aiIdx++) {
+            const rRoot = aiCars[aiIdx] && aiCars[aiIdx].visual && aiCars[aiIdx].visual.root;
+            if (rRoot && (rRoot.visible || rRoot.position.y > -500)) {
+              rRoot.visible = false;
+              rRoot.position.set(0, -999, 0);
+            }
+          }
+        }
         updateMultiplayerSync(dt);
         updateCamera(dt);
         renderPipeline();
@@ -9053,7 +9277,7 @@
         document.getElementById('hudTime').textContent = formatTime(state.raceTime);
 
         let rank = 1;
-        if (typeof mp !== 'undefined' && mp.roomCode) {
+        if (typeof mp !== 'undefined' && mp && mp.roomCode) {
           const rList = Object.values(mp.remotes || {});
           rList.forEach(r => { if ((r.raceDist || -99999) > player.raceDist) rank++; });
           const totEl = document.getElementById('hudTotalRacers');
@@ -9081,7 +9305,7 @@
         measurementId: "G-Z08R10BV4C"
       };
 
-      const mp = {
+      var mp = {
         app: null, auth: null, db: null,
         uid: null, user: null, friendCode: null,
         roomCode: null, isHost: false, maxPlayers: 4,
@@ -9946,31 +10170,93 @@
       }
 
       const ROOM_CAR_COLORS = [
-        { name: 'Rosso Red', hex: '#d61f2c' },
-        { name: 'Sapphire Blue', hex: '#0d56d6' },
-        { name: 'Acid Lime', hex: '#22c55e' },
+        { name: 'Crimson Red', hex: '#e11d48' },
+        { name: 'Electric Blue', hex: '#2563eb' },
+        { name: 'Emerald Green', hex: '#16a34a' },
         { name: 'Solar Gold', hex: '#f59e0b' },
-        { name: 'Cyber Violet', hex: '#9333ea' },
-        { name: 'Neon Cyan', hex: '#06b6d4' }
+        { name: 'Royal Purple', hex: '#9333ea' },
+        { name: 'Neon Cyan', hex: '#06b6d4' },
+        { name: 'Blaze Orange', hex: '#f97316' },
+        { name: 'Hot Magenta', hex: '#ec4899' },
+        { name: 'Pearl White', hex: '#f8fafc' },
+        { name: 'Acid Lime', hex: '#84cc16' }
       ];
 
-      function applyPlayerRoomColor(hex) {
-        if (!hex) return;
-        try {
-          if (player.visual && player.visual.paintMat && player.visual.paintMat.color) {
-            player.visual.paintMat.color.set(hex);
+      function parseHexRgb(hex) {
+        const m = /^#?([a-f\d]{2})([a-f\d]{2})([a-f\d]{2})$/i.exec(String(hex || '').trim());
+        return m ? [parseInt(m[1], 16), parseInt(m[2], 16), parseInt(m[3], 16)] : null;
+      }
+
+      function areColorsTooClose(hexA, hexB) {
+        const a = parseHexRgb(hexA), b = parseHexRgb(hexB);
+        if (!a || !b) return String(hexA).toLowerCase() === String(hexB).toLowerCase();
+        const dr = a[0] - b[0], dg = a[1] - b[1], db = a[2] - b[2];
+        return Math.sqrt(dr * dr + dg * dg + db * db) < 92;
+      }
+
+      function lookupColorLabel(hex) {
+        const low = String(hex || '').toLowerCase();
+        const foundR = ROOM_CAR_COLORS.find(c => c.hex.toLowerCase() === low);
+        if (foundR) return foundR.name;
+        const foundP = (typeof PAINTS !== 'undefined' ? PAINTS : []).find(c => c.hex.toLowerCase() === low);
+        return foundP ? foundP.name : 'Custom';
+      }
+
+      // If two players choose the same (or very similar) car color, automatically swap the duplicate player to an unused color!
+      function resolveUniqueRoomColors(playersObj) {
+        const sortedUids = Object.keys(playersObj || {}).sort();
+        const takenHexes = [];
+        const resolved = {};
+        sortedUids.forEach((uid, idx) => {
+          const p = playersObj[uid] || {};
+          const pref = p.preferredPaint || p.paint || '';
+          const prefValid = !!parseHexRgb(pref);
+          const hasCollision = !prefValid || takenHexes.some(h => areColorsTooClose(h, pref));
+          if (!hasCollision) {
+            takenHexes.push(pref);
+            resolved[uid] = { hex: pref, name: lookupColorLabel(pref), swapped: false, slotIndex: idx };
+          } else {
+            let pick = ROOM_CAR_COLORS[idx % ROOM_CAR_COLORS.length];
+            for (let ci = 0; ci < ROOM_CAR_COLORS.length; ci++) {
+              const cand = ROOM_CAR_COLORS[ci];
+              if (!takenHexes.some(h => areColorsTooClose(h, cand.hex))) {
+                pick = cand;
+                break;
+              }
+            }
+            takenHexes.push(pick.hex);
+            resolved[uid] = { hex: pick.hex, name: pick.name, swapped: prefValid, slotIndex: idx };
           }
+        });
+        return resolved;
+      }
+
+      function applyPaintMaterialHex(mat, hex) {
+        if (!mat || !hex) return;
+        try {
+          if (mat.color) mat.color.set(hex);
+          if (mat.emissive && mat.color) mat.emissive.copy(mat.color).multiplyScalar(0.07);
+          mat.needsUpdate = true;
         } catch (e) {}
       }
 
-      function ensureRemoteCar(uid, info) {
-        const pHex = (info && info.paint) || ROOM_CAR_COLORS[1].hex;
+      function applyPlayerRoomColor(hex) {
+        if (!hex) return;
+        if (player.visual && player.visual.paintMat) {
+          applyPaintMaterialHex(player.visual.paintMat, hex);
+        }
+        if (player.visual && player.visual.accentMat) {
+          applyPaintMaterialHex(player.visual.accentMat, hex);
+        }
+      }
+
+      function ensureRemoteCar(uid, info, forcedHex) {
+        const pHex = forcedHex || (info && info.paint) || ROOM_CAR_COLORS[1].hex;
         if (mp.remotes[uid]) {
           const existing = mp.remotes[uid];
-          if (pHex && existing.paint !== pHex) {
-            existing.paint = pHex;
-            try { if (existing.mesh && existing.mesh.paintMat) existing.mesh.paintMat.color.set(pHex); } catch (e) {}
-          }
+          existing.paint = pHex;
+          if (existing.mesh && existing.mesh.paintMat) applyPaintMaterialHex(existing.mesh.paintMat, pHex);
+          if (existing.mesh && existing.mesh.accentMat) applyPaintMaterialHex(existing.mesh.accentMat, pHex);
           return existing;
         }
         const paintCfg = { name: info.name || 'Rival', hex: pHex, metalness: 0.58, roughness: 0.28 };
@@ -9979,14 +10265,11 @@
           if (ch.isMesh) {
             ch.frustumCulled = false;
             ch.castShadow = false;
-            if (ch.material && 'polygonOffset' in ch.material) {
-              ch.material.polygonOffset = true;
-              ch.material.polygonOffsetFactor = -1;
-            }
+            ch.receiveShadow = false;
           }
         });
         const initX = typeof info.x === 'number' ? info.x : player.pos.x + 5;
-        const initY = Math.max(0.03, (typeof info.y === 'number' ? info.y : 0) + 0.03);
+        const initY = Math.max(0, typeof info.y === 'number' ? info.y : 0);
         const initZ = typeof info.z === 'number' ? info.z : player.pos.z + 5;
         vis.root.position.set(initX, initY, initZ);
         vis.root.rotation.set(0, info.h || 0, 0);
@@ -9995,7 +10278,12 @@
           name: info.name || 'Rival',
           paint: pHex,
           mesh: vis,
+          netPos: new THREE.Vector3(initX, initY, initZ),
           targetPos: new THREE.Vector3(initX, initY, initZ),
+          velX: typeof info.vx === 'number' ? info.vx : 0,
+          velZ: typeof info.vz === 'number' ? info.vz : 0,
+          lastUpdateMs: performance.now(),
+          lastPacketKey: '',
           targetRotY: info.h || 0,
           spd: info.spd || 0,
           raceDist: typeof info.raceDist === 'number' ? info.raceDist : -50
@@ -10021,6 +10309,7 @@
             ? 'room-maxp-btn py-1.5 rounded-lg text-xs font-black border border-emerald-400 bg-emerald-500 text-slate-950 transition'
             : 'room-maxp-btn py-1.5 rounded-lg text-xs font-black border border-white/15 bg-white/5 text-slate-300 transition';
         });
+        if (mp.roomCode) syncTrackWidthForRoom();
       }
 
       function renderMpPlayerList(data) {
@@ -10028,7 +10317,8 @@
         const counter = document.getElementById('mpSlotCounter');
         const screenSlots = document.getElementById('roomScreenSlots');
         const screenPill = document.getElementById('roomScreenSlotPill');
-        const entries = Object.entries(data || {});
+        const sortedKeys = Object.keys(data || {}).sort();
+        const entries = sortedKeys.map(k => [k, data[k]]);
         const maxP = Math.max(2, Math.min(6, Number(mp.maxPlayers) || 4));
         if (counter) counter.textContent = `${entries.length} / ${maxP}`;
         if (screenPill) screenPill.textContent = `${entries.length} / ${maxP} PLAYERS`;
@@ -10052,15 +10342,17 @@
 
         if (screenSlots) {
           screenSlots.innerHTML = '';
+          const colorMap = resolveUniqueRoomColors(data || {});
           entries.forEach(([uid, p], idx) => {
             const isMe = uid === mp.uid;
             const tierLabel = p.rankTier || 'BRONZE';
+            const cInfo = colorMap[uid] || { hex: ROOM_CAR_COLORS[idx % ROOM_CAR_COLORS.length].hex, name: ROOM_CAR_COLORS[idx % ROOM_CAR_COLORS.length].name, swapped: false };
             const card = document.createElement('div');
             card.className = 'flex items-center justify-between gap-2 px-3 py-2.5 rounded-xl bg-gradient-to-r from-emerald-500/15 to-slate-800/80 border border-emerald-400/35';
             card.innerHTML = `<div class="flex items-center gap-2.5 min-w-0">` +
               `<div class="w-7 h-7 rounded-lg bg-emerald-400/20 text-emerald-300 font-black text-xs flex items-center justify-center shrink-0">${idx + 1}</div>` +
-              `<div class="min-w-0"><div class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full border border-white/50 shrink-0" style="background:${safeHtml(p.paint || '#38bdf8')}"></span><span class="text-xs font-extrabold text-white truncate">${safeHtml(p.name || 'Driver')}${isMe ? ' (You)' : ''}</span></div>` +
-              `<div class="text-[9.5px] text-amber-300 font-bold uppercase">${safeHtml(tierLabel)}</div></div></div>` +
+              `<div class="min-w-0"><div class="flex items-center gap-1.5"><span class="w-3 h-3 rounded-full border border-white/70 shrink-0" style="background:${safeHtml(cInfo.hex)}"></span><span class="text-xs font-extrabold text-white truncate">${safeHtml(p.name || 'Driver')}${isMe ? ' (You)' : ''}</span></div>` +
+              `<div class="text-[9.5px] text-amber-300 font-bold uppercase">${safeHtml(tierLabel)} · ${safeHtml(cInfo.name)}${cInfo.swapped ? ' (Auto)' : ''}</div></div></div>` +
               `<span class="px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300 text-[9.5px] font-black shrink-0">${idx === 0 ? '👑 HOST' : 'READY'}</span>`;
             screenSlots.appendChild(card);
           });
@@ -10129,10 +10421,11 @@
         enterMpRoomInternal(normCode, true);
       }
 
-      function enterMpRoomInternal(normCode, isHost, existingPlayers) {
+      function enterMpRoomInternal(normCode, isHost, existingPlayers, isRankedQueue) {
         leaveMpRoom(true);
         mp.roomCode = normCode;
         mp.isHost = !!isHost;
+        mp.isRankedQueueRoom = !!isRankedQueue;
         mp.roomRef = mp.db.ref('rooms/' + mp.roomCode);
         mp.playersRef = mp.roomRef.child('players');
 
@@ -10148,23 +10441,29 @@
         while (usedSlots.has(assignedSlot) && assignedSlot < 6) assignedSlot++;
         mp.mySlotIndex = assignedSlot;
 
-        let assignedColor = ROOM_CAR_COLORS[assignedSlot % ROOM_CAR_COLORS.length].hex;
-        for (let ci = 0; ci < ROOM_CAR_COLORS.length; ci++) {
-          if (!usedColors.has(ROOM_CAR_COLORS[ci].hex.toLowerCase())) {
-            assignedColor = ROOM_CAR_COLORS[ci].hex;
-            break;
+        const myPreferredHex = (PAINTS[state.paintIndex] || PAINTS[0]).hex;
+        const usedHexList = Array.from(usedColors);
+        let assignedColor = myPreferredHex;
+        if (usedHexList.some(h => areColorsTooClose(h, myPreferredHex))) {
+          for (let ci = 0; ci < ROOM_CAR_COLORS.length; ci++) {
+            if (!usedHexList.some(h => areColorsTooClose(h, ROOM_CAR_COLORS[ci].hex))) {
+              assignedColor = ROOM_CAR_COLORS[ci].hex;
+              break;
+            }
           }
         }
         mp.myRoomPaint = assignedColor;
         applyPlayerRoomColor(assignedColor);
+        syncTrackWidthForRoom();
 
-        aiCars.forEach(ai => { if (ai.visual && ai.visual.root) ai.visual.root.visible = false; });
+        aiCars.forEach(ai => { if (ai.visual && ai.visual.root) { ai.visual.root.visible = false; ai.visual.root.position.set(0, -999, 0); } });
 
         const pName = getCurrentPlayerName();
         const myRef = mp.playersRef.child(mp.uid);
         myRef.set({
           name: pName,
           rankTier: getRankTier(rankState.rp).cur.name,
+          preferredPaint: myPreferredHex,
           paint: assignedColor,
           slotIndex: assignedSlot,
           x: Math.round(player.pos.x * 100) / 100,
@@ -10188,23 +10487,44 @@
         mp.playersRef.on('value', snap => {
           const val = snap.val() || {};
           renderMpPlayerList(val);
-          const keys = Object.keys(val);
-          if (val[mp.uid] && typeof val[mp.uid].slotIndex === 'number') {
-            mp.mySlotIndex = val[mp.uid].slotIndex;
-          } else {
-            const idx = keys.indexOf(mp.uid);
-            if (idx >= 0) mp.mySlotIndex = idx;
+          // Smart duplicate-color conflict resolver: keeps each player's chosen color unless it matches another player, in which case one player's color auto-changes!
+          const sortedUids = Object.keys(val).sort();
+          const resolvedColors = resolveUniqueRoomColors(val);
+          const myResolved = resolvedColors[mp.uid];
+          if (myResolved) {
+            mp.mySlotIndex = myResolved.slotIndex;
+            mp.myRoomPaint = myResolved.hex;
+            applyPlayerRoomColor(myResolved.hex);
+            if (val[mp.uid] && (val[mp.uid].paint !== myResolved.hex || val[mp.uid].slotIndex !== myResolved.slotIndex)) {
+              try { mp.playersRef.child(mp.uid).update({ paint: myResolved.hex, slotIndex: myResolved.slotIndex }); } catch (e) {}
+            }
           }
           Object.keys(mp.remotes).forEach(uid => {
             if (!val[uid]) { scene.remove(mp.remotes[uid].mesh.root); delete mp.remotes[uid]; }
           });
           let remoteCount = 0;
-          Object.entries(val).forEach(([uid, info]) => {
+          sortedUids.forEach((uid, uIdx) => {
+            const info = val[uid];
             if (uid === mp.uid || !info) return;
             remoteCount++;
-            const r = ensureRemoteCar(uid, info);
-            if (typeof info.x === 'number' && typeof info.z === 'number') {
-              r.targetPos.set(info.x, Math.max(0.03, (info.y || 0) + 0.03), info.z);
+            const uniqueRemoteHex = (resolvedColors[uid] && resolvedColors[uid].hex) || ROOM_CAR_COLORS[uIdx % ROOM_CAR_COLORS.length].hex;
+            const r = ensureRemoteCar(uid, info, uniqueRemoteHex);
+            const pktKey = `${info.ts || 0}_${info.x}_${info.z}_${info.h}`;
+            if (pktKey !== r.lastPacketKey && typeof info.x === 'number' && typeof info.z === 'number') {
+              const nowMs = performance.now();
+              const prevDt = Math.max(0.03, Math.min(0.4, (nowMs - (r.lastUpdateMs || nowMs)) / 1000));
+              const newY = Math.max(0, info.y || 0);
+              if (typeof info.vx === 'number' && typeof info.vz === 'number') {
+                r.velX = info.vx;
+                r.velZ = info.vz;
+              } else if (r.lastPacketKey) {
+                r.velX = (info.x - r.netPos.x) / prevDt;
+                r.velZ = (info.z - r.netPos.z) / prevDt;
+              }
+              r.netPos.set(info.x, newY, info.z);
+              r.targetPos.copy(r.netPos);
+              r.lastUpdateMs = nowMs;
+              r.lastPacketKey = pktKey;
             }
             if (typeof info.h === 'number') r.targetRotY = info.h;
             if (typeof info.spd === 'number') r.spd = info.spd;
@@ -10300,6 +10620,7 @@
         mp.roomCode = null; mp.isHost = false; mp.playersRef = null; mp.roomRef = null; mp.mySlotIndex = 0; mp.hadOpponentsInRace = false; mp.isRankedQueueRoom = false;
         aiCars.forEach(ai => { if (ai.visual && ai.visual.root) ai.visual.root.visible = true; });
         if (PAINTS[state.paintIndex]) applyPlayerRoomColor(PAINTS[state.paintIndex].hex);
+        syncTrackWidthForRoom();
         updatePresence(null);
         const rp = document.getElementById('mpRoomPanel');
         if (rp) rp.classList.add('hidden');
@@ -10311,29 +10632,53 @@
 
       function updateMultiplayerSync(dt) {
         if (!mp.connected || !mp.playersRef || !mp.uid) return;
-        const smoothAlpha = 1 - Math.exp(-12 * Math.min(0.05, dt));
+        const clampedDt = Math.min(0.05, dt);
+        const posAlpha = 1 - Math.exp(-10 * clampedDt);
+        const rotAlpha = 1 - Math.exp(-12 * clampedDt);
+        const nowMs = performance.now();
         Object.values(mp.remotes).forEach(r => {
           if (!r.mesh || !r.mesh.root) return;
-          const distSq = r.mesh.root.position.distanceToSquared(r.targetPos);
-          if (distSq > 625) {
-            r.mesh.root.position.copy(r.targetPos);
+          // Smooth dead-reckoning: glide forward along opponent's velocity between Firebase packets (zero stutter/flicker!)
+          const ageSec = Math.max(0, Math.min(0.28, (nowMs - (r.lastUpdateMs || nowMs)) / 1000));
+          const vx = Math.max(-110, Math.min(110, r.velX || 0));
+          const vz = Math.max(-110, Math.min(110, r.velZ || 0));
+          const predX = r.netPos.x + vx * ageSec;
+          const predY = r.netPos.y;
+          const predZ = r.netPos.z + vz * ageSec;
+          const dx = predX - r.mesh.root.position.x;
+          const dy = predY - r.mesh.root.position.y;
+          const dz = predZ - r.mesh.root.position.z;
+          const distSq = dx * dx + dy * dy + dz * dz;
+          if (distSq > 3600) {
+            r.mesh.root.position.set(predX, predY, predZ);
             r.mesh.root.rotation.y = r.targetRotY;
           } else {
-            r.mesh.root.position.lerp(r.targetPos, smoothAlpha);
+            r.mesh.root.position.x += dx * posAlpha;
+            r.mesh.root.position.y += dy * posAlpha;
+            r.mesh.root.position.z += dz * posAlpha;
             const diff = Math.atan2(Math.sin(r.targetRotY - r.mesh.root.rotation.y), Math.cos(r.targetRotY - r.mesh.root.rotation.y));
-            r.mesh.root.rotation.y += diff * smoothAlpha;
+            r.mesh.root.rotation.y += diff * rotAlpha;
+          }
+          if (r.mesh.wheels && r.spd) {
+            const wRot = (r.spd * clampedDt) / 0.36;
+            for (let wi = 0; wi < r.mesh.wheels.length; wi++) r.mesh.wheels[wi].rotation.x -= wRot;
           }
         });
         mp.syncTimer += dt;
-        if (mp.syncTimer >= 0.066) {
+        if (mp.syncTimer >= 0.05) {
           mp.syncTimer = 0;
+          const vx = -Math.sin(player.heading) * player.speed;
+          const vz = -Math.cos(player.heading) * player.speed;
           mp.playersRef.child(mp.uid).update({
             x: Math.round(player.pos.x * 100) / 100,
             y: Math.round((player.y || 0) * 100) / 100,
             z: Math.round(player.pos.z * 100) / 100,
+            vx: Math.round(vx * 10) / 10,
+            vz: Math.round(vz * 10) / 10,
             h: Math.round((player.heading + player.driftFactor * 0.55) * 1000) / 1000,
             spd: Math.round(player.speed * 10) / 10,
-            raceDist: Math.round((player.raceDist || 0) * 10) / 10
+            raceDist: Math.round((player.raceDist || 0) * 10) / 10,
+            ts: Date.now()
           });
         }
       }
@@ -10604,7 +10949,7 @@
         document.getElementById('rankOverlay').classList.add('hidden');
         state.mode = 'menu';
         state.isRankedRace = false;
-        if (typeof mp !== 'undefined' && mp.roomCode) {
+        if (typeof mp !== 'undefined' && mp && mp.roomCode) {
           leaveMpRoom(false);
         } else {
           document.getElementById('startOverlay').classList.remove('hidden');
@@ -10650,9 +10995,8 @@
               const rPlayers = rData.players || {};
               const pCount = Object.keys(rPlayers).length;
               if (rMeta.state === 'lobby' && pCount >= 1 && pCount < 6) {
-                mp.isRankedQueueRoom = true;
                 if (typeof rMeta.levelIdx === 'number') selectLevel(rMeta.levelIdx);
-                enterMpRoomInternal(qVal.roomCode, false, rPlayers);
+                enterMpRoomInternal(qVal.roomCode, false, rPlayers, true);
                 return true;
               }
               return false;
@@ -10667,8 +11011,7 @@
           selectLevel(pick.idx);
           const code = 'RANK-' + Math.floor(1000 + Math.random() * 9000);
           mp.maxPlayers = 6;
-          mp.isRankedQueueRoom = true;
-          enterMpRoomInternal(code, true, {});
+          enterMpRoomInternal(code, true, {}, true);
           if (mp.roomRef) mp.roomRef.child('meta').update({ isRanked: true, maxPlayers: 6 });
           mp.db.ref(qPath).set({ roomCode: code, levelIdx: pick.idx, hostUid: mp.uid, createdAt: Date.now() });
           mp.db.ref(qPath).onDisconnect().remove();
