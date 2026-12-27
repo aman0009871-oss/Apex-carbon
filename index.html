@@ -172,7 +172,7 @@
     <div class="glass rounded-full px-3.5 py-1.5 flex items-center gap-3 pointer-events-auto shadow-lg border border-white/10">
       <div class="flex items-baseline gap-1">
         <span class="text-[9px] uppercase tracking-widest text-slate-400 font-bold">Pos</span>
-        <span id="hudPos" class="text-base font-black speed-font text-sky-400">1</span><span class="text-[10px] text-slate-500 font-bold">/4</span>
+        <span id="hudPos" class="text-base font-black speed-font text-sky-400">1</span><span id="hudTotalRacers" class="text-[10px] text-slate-500 font-bold">/4</span>
       </div>
       <div class="h-4 w-px bg-white/10"></div>
       <div class="flex items-baseline gap-1">
@@ -496,6 +496,9 @@
         <button id="btnWreckRestart" class="w-full bg-white/10 hover:bg-white/15 border border-white/15 text-white font-bold py-2.5 rounded-xl text-xs transition">
           RESTART RACE
         </button>
+        <button id="btnWreckExitMenu" type="button" class="w-full bg-rose-500/20 hover:bg-rose-500/35 border border-rose-400/40 text-rose-200 font-extrabold py-2.5 rounded-xl text-xs transition">
+          ← EXIT TO MENU
+        </button>
       </div>
     </div>
   </div>
@@ -514,6 +517,9 @@
         </button>
         <button id="btnPauseRestart" class="w-full bg-white/10 hover:bg-white/15 border border-white/15 text-white font-bold py-2.5 rounded-xl text-xs transition">
           RESTART RACE
+        </button>
+        <button id="btnPauseExitMenu" type="button" class="w-full bg-rose-500/20 hover:bg-rose-500/35 border border-rose-400/40 text-rose-200 font-extrabold py-2.5 rounded-xl text-xs transition">
+          ← EXIT TO MENU
         </button>
       </div>
     </div>
@@ -928,16 +934,36 @@
       </div>
 
       <button id="btnStartRankedMatch" type="button" class="w-full bg-gradient-to-r from-amber-400 to-orange-500 hover:from-amber-300 hover:to-orange-400 text-slate-950 font-black py-3 rounded-2xl text-xs tracking-wider uppercase shadow-xl shadow-amber-500/20 transition">
-        START RANKED RACE
+        🔍 FIND RANKED MATCH (REAL PLAYERS)
       </button>
+
+      <!-- Live Ranked Matchmaking Queue Status Box -->
+      <div id="rankQueuePanel" class="hidden rounded-2xl bg-slate-900/90 border border-amber-400/45 p-3 space-y-2">
+        <div class="flex items-center justify-between gap-2">
+          <div class="flex items-center gap-2 min-w-0">
+            <span class="w-2.5 h-2.5 rounded-full bg-amber-400 animate-ping shrink-0"></span>
+            <div class="min-w-0">
+              <div id="rankQueueTitle" class="text-xs font-black text-amber-300 truncate">Searching for Online Players...</div>
+              <div id="rankQueueSub" class="text-[10px] text-slate-300 truncate">Waiting for opponent (Real Players Only · No Bots)</div>
+            </div>
+          </div>
+          <span id="rankQueueCount" class="px-2 py-0.5 rounded-lg bg-amber-500/20 text-amber-300 text-[10px] font-black shrink-0">1 / 6</span>
+        </div>
+        <button id="btnCancelRankQueue" type="button" class="w-full bg-rose-500/20 hover:bg-rose-500/35 border border-rose-400/40 text-rose-200 font-extrabold py-1.5 rounded-xl text-[11px] transition">
+          Cancel Search
+        </button>
+      </div>
 
       <!-- Global Ranked Leaderboard -->
       <div class="space-y-1.5 pt-1">
         <div class="flex items-center justify-between">
-          <span class="text-[10px] font-black uppercase tracking-wider text-slate-400">Top Ranked Drivers</span>
-          <span id="rankLbStatus" class="text-[9.5px] text-emerald-300 font-bold">Live</span>
+          <span class="text-[10px] font-black uppercase tracking-wider text-slate-400">🏆 Global Ranked Leaderboard</span>
+          <div class="flex items-center gap-2">
+            <span id="rankLbStatus" class="text-[9.5px] text-emerald-300 font-bold">Live Global</span>
+            <button id="btnRefreshRankLb" type="button" class="text-[10px] font-bold text-sky-300 hover:text-sky-200 transition">Refresh</button>
+          </div>
         </div>
-        <div id="rankLeaderboardList" class="space-y-1 max-h-40 overflow-y-auto pr-1 text-xs"></div>
+        <div id="rankLeaderboardList" class="space-y-1 max-h-44 overflow-y-auto pr-1 text-xs"></div>
       </div>
     </div>
   </div>
@@ -7337,10 +7363,13 @@
       // 10. PHYSICS, AI & DYNAMIC RUNNING EFFECTS
       // =========================================================================
       function placeGrid() {
-        // Stagger all 4 cars cleanly behind the start line with exact negative raceDist (meters)
-        const startIdx = TRACK_SAMPLES - 12;
+        const inOnlineRoom = !!(typeof mp !== 'undefined' && mp.roomCode);
+        const mySlot = inOnlineRoom ? Math.max(0, Math.min(5, Number(mp.mySlotIndex) || 0)) : 0;
+        const behindMe = inOnlineRoom ? (6 + Math.floor(mySlot / 2) * 4) : 12;
+        const laneMe = inOnlineRoom ? (mySlot % 2 === 0 ? -3.1 : 3.1) : -2.8;
+        const startIdx = (TRACK_SAMPLES - behindMe + TRACK_SAMPLES) % TRACK_SAMPLES;
         const s0 = trackSamples[startIdx];
-        player.pos.copy(s0.pos).addScaledVector(s0.right, -2.8);
+        player.pos.copy(s0.pos).addScaledVector(s0.right, laneMe);
         player.heading = Math.atan2(-s0.tangent.x, -s0.tangent.z);
         player.speed = 0; player.steerAngle = 0; player.driftFactor = 0;
         player.nitro = 100; player.isNitro = false; player.lap = 1;
@@ -7367,7 +7396,13 @@
 
         const activeLvl = LEVELS[state.currentLevelIndex] || LEVELS[0];
         aiCars.forEach((ai, i) => {
-          const behindSamples = 9 - i * 3; // 9, 6, 3 samples behind start line (all < 1.0, never pre-wraps!)
+          if (ai.visual && ai.visual.root) ai.visual.root.visible = !inOnlineRoom;
+          if (inOnlineRoom) {
+            ai.speed = 0;
+            ai.raceDist = -999999;
+            return;
+          }
+          const behindSamples = 9 - i * 3;
           ai.t = (TRACK_SAMPLES - behindSamples) / TRACK_SAMPLES;
           ai.laneOffset = i % 2 === 0 ? 2.8 : -2.8;
           ai.targetLane = ai.laneOffset;
@@ -7377,6 +7412,11 @@
           ai.totalProgress = ai.raceDist / trackLength;
           updateAIVisual(ai, 0);
         });
+        const totEl = document.getElementById('hudTotalRacers');
+        if (totEl) {
+          const totalCount = inOnlineRoom ? (1 + Object.keys(mp.remotes || {}).length) : (1 + aiCars.length);
+          totEl.textContent = '/' + Math.max(1, totalCount);
+        }
 
         state.raceTime = 0; state.lapStartTime = 0; state.bestLap = Infinity;
         document.getElementById('hudBest').textContent = '--:--.--';
@@ -7884,6 +7924,7 @@
       }
 
       function updateAI(dt) {
+        if (typeof mp !== 'undefined' && mp.roomCode) return;
         aiCars.forEach(ai => {
           const tanNow = trackCurve.getTangentAt(ai.t);
           const tanAhead = trackCurve.getTangentAt((ai.t + 0.03) % 1);
@@ -8161,11 +8202,20 @@
         }
         ctx.closePath(); ctx.stroke();
 
-        aiCars.forEach(ai => {
-          const p = ai.visual.root.position;
-          ctx.fillStyle = '#f59e0b';
-          ctx.beginPath(); ctx.arc(p.x * mapScale + mapOffX, p.z * mapScale + mapOffZ, 2.8, 0, Math.PI * 2); ctx.fill();
-        });
+        if (typeof mp !== 'undefined' && mp.roomCode) {
+          Object.values(mp.remotes || {}).forEach(r => {
+            if (!r.mesh || !r.mesh.root) return;
+            const p = r.mesh.root.position;
+            ctx.fillStyle = r.paint || '#f59e0b';
+            ctx.beginPath(); ctx.arc(p.x * mapScale + mapOffX, p.z * mapScale + mapOffZ, 3.1, 0, Math.PI * 2); ctx.fill();
+          });
+        } else {
+          aiCars.forEach(ai => {
+            const p = ai.visual.root.position;
+            ctx.fillStyle = '#f59e0b';
+            ctx.beginPath(); ctx.arc(p.x * mapScale + mapOffX, p.z * mapScale + mapOffZ, 2.8, 0, Math.PI * 2); ctx.fill();
+          });
+        }
         ctx.fillStyle = '#38bdf8';
         ctx.beginPath(); ctx.arc(player.pos.x * mapScale + mapOffX, player.pos.z * mapScale + mapOffZ, 4, 0, Math.PI * 2); ctx.fill();
       }
@@ -8261,6 +8311,11 @@
         document.getElementById('countdownOverlay').classList.remove('hidden');
         state.mode = 'countdown';
         state.countdownTimer = 3.2;
+        if (typeof mp !== 'undefined' && mp.roomCode) {
+          mp.hadOpponentsInRace = Object.keys(mp.remotes || {}).length > 0;
+        } else if (typeof mp !== 'undefined') {
+          mp.hadOpponentsInRace = false;
+        }
         if (state.camIndex === 3) { state.camIndex = 0; document.getElementById('camLabel').textContent = CAMERA_MODES[0]; }
         gantryLightMeshes.forEach(m => m.color.setHex(0x1e293b));
       }
@@ -8344,10 +8399,20 @@
         renderLevelList();
       }
 
-      function finishRace() {
+      function finishRace(forfeitWin) {
+        if (state.mode === 'finished') return;
         state.mode = 'finished';
+        document.getElementById('pauseOverlay').classList.add('hidden');
+        document.getElementById('wreckedOverlay').classList.add('hidden');
+        document.getElementById('countdownOverlay').classList.add('hidden');
         let rank = 1;
-        aiCars.forEach(ai => { if (ai.raceDist > player.raceDist) rank++; });
+        if (forfeitWin) {
+          rank = 1;
+        } else if (typeof mp !== 'undefined' && mp.roomCode) {
+          Object.values(mp.remotes || {}).forEach(r => { if ((r.raceDist || -99999) > player.raceDist) rank++; });
+        } else {
+          aiCars.forEach(ai => { if (ai.raceDist > player.raceDist) rank++; });
+        }
         const lvl = LEVELS[state.currentLevelIndex] || LEVELS[0];
         const passed = rank <= lvl.targetRank;
         const earnedStars = rank === 1 ? 3 : (rank === 2 ? 2 : (rank === 3 ? 1 : 0));
@@ -8383,6 +8448,15 @@
           const hasNext = passed && state.currentLevelIndex < LEVELS.length - 1;
           nextBtn.style.display = hasNext ? 'block' : 'none';
         }
+        if (forfeitWin) {
+          if (tagEl) {
+            tagEl.textContent = 'OPPONENT LEFT · VICTORY!';
+            tagEl.className = 'text-xs font-extrabold uppercase tracking-widest text-emerald-400';
+          }
+          if (noteEl) {
+            noteEl.textContent = 'Opponent exited the race — you win by forfeit!';
+          }
+        }
         const rankBox = document.getElementById('finishRankBox');
         if (state.isRankedRace && typeof applyRankedRaceResult === 'function') {
           const rRes = applyRankedRaceResult(rank);
@@ -8397,12 +8471,15 @@
             if (tEl) tEl.textContent = `${rRes.tier.icon} ${rRes.tier.name} · ${rRes.rp} RP`;
           }
           if (tagEl) {
-            tagEl.textContent = `RANKED MATCH · ${rank === 1 ? 'VICTORY!' : 'FINISHED'}`;
+            tagEl.textContent = forfeitWin ? 'OPPONENT LEFT · RANKED VICTORY!' : `RANKED MATCH · ${rank === 1 ? 'VICTORY!' : 'FINISHED'}`;
             tagEl.className = 'text-xs font-extrabold uppercase tracking-widest text-amber-400';
           }
           state.isRankedRace = false;
         } else if (rankBox) {
           rankBox.classList.add('hidden');
+        }
+        if (typeof mp !== 'undefined' && mp.roomCode && forfeitWin) {
+          try { leaveMpRoom(true); } catch (e) {}
         }
         document.getElementById('finishTime').textContent = formatTime(state.raceTime);
         document.getElementById('finishBest').textContent = formatTime(isFinite(state.bestLap) ? state.bestLap : state.raceTime / state.totalLaps);
@@ -8976,7 +9053,14 @@
         document.getElementById('hudTime').textContent = formatTime(state.raceTime);
 
         let rank = 1;
-        aiCars.forEach(ai => { if (ai.raceDist > player.raceDist) rank++; });
+        if (typeof mp !== 'undefined' && mp.roomCode) {
+          const rList = Object.values(mp.remotes || {});
+          rList.forEach(r => { if ((r.raceDist || -99999) > player.raceDist) rank++; });
+          const totEl = document.getElementById('hudTotalRacers');
+          if (totEl) totEl.textContent = '/' + (1 + rList.length);
+        } else {
+          aiCars.forEach(ai => { if (ai.raceDist > player.raceDist) rank++; });
+        }
         document.getElementById('hudPos').textContent = String(rank);
 
         updateAudio(kmh, rpmNorm, isDrifting, player.isNitro);
@@ -9152,14 +9236,16 @@
           rankRaces: rankState.races,
           updatedAt: Date.now()
         });
-        mp.db.ref('leaderboard/' + mp.uid).set({
+        const lbEntry = {
           name: nm,
           code: mp.friendCode || '',
           rp: rankState.rp,
           tier: cur.name,
           wins: rankState.wins,
           updatedAt: Date.now()
-        }).catch(() => {});
+        };
+        mp.db.ref('rooms/_rankedLeaderboard/' + mp.uid).set(lbEntry).catch(() => {});
+        mp.db.ref('leaderboard/' + mp.uid).set(lbEntry).catch(() => {});
       }
 
       function updateRankUI() {
@@ -9232,12 +9318,12 @@
           renderRows(localSelf);
           return;
         }
-        mp.db.ref('leaderboard').orderByChild('rp').limitToLast(12).once('value').then(snap => {
+        mp.db.ref('rooms/_rankedLeaderboard').once('value').then(snap => {
           const val = snap.val() || {};
-          const arr = Object.entries(val).map(([uid, v]) => ({ uid, ...(v || {}) }));
+          const arr = Object.entries(val).map(([uid, v]) => ({ uid, ...(v || {}) })).filter(x => x && typeof x.rp === 'number');
           if (!arr.some(x => x.uid === mp.uid)) arr.push(localSelf[0]);
           arr.sort((a, b) => (b.rp || 0) - (a.rp || 0));
-          if (st) st.textContent = 'Live Global';
+          if (st) st.textContent = `Live Global (${arr.length})`;
           renderRows(arr);
         }).catch(() => {
           if (st) st.textContent = 'Local';
@@ -9859,17 +9945,60 @@
         mp.remotes = {};
       }
 
+      const ROOM_CAR_COLORS = [
+        { name: 'Rosso Red', hex: '#d61f2c' },
+        { name: 'Sapphire Blue', hex: '#0d56d6' },
+        { name: 'Acid Lime', hex: '#22c55e' },
+        { name: 'Solar Gold', hex: '#f59e0b' },
+        { name: 'Cyber Violet', hex: '#9333ea' },
+        { name: 'Neon Cyan', hex: '#06b6d4' }
+      ];
+
+      function applyPlayerRoomColor(hex) {
+        if (!hex) return;
+        try {
+          if (player.visual && player.visual.paintMat && player.visual.paintMat.color) {
+            player.visual.paintMat.color.set(hex);
+          }
+        } catch (e) {}
+      }
+
       function ensureRemoteCar(uid, info) {
-        if (mp.remotes[uid]) return mp.remotes[uid];
-        const paintCfg = { name: info.name || 'Rival', hex: info.paint || '#0d56d6', metalness: 0.62, roughness: 0.28 };
-        const vis = buildCarByType(activeCarModelType || 'proto', paintCfg, false);
-        vis.root.position.set(player.pos.x, 0, player.pos.z);
+        const pHex = (info && info.paint) || ROOM_CAR_COLORS[1].hex;
+        if (mp.remotes[uid]) {
+          const existing = mp.remotes[uid];
+          if (pHex && existing.paint !== pHex) {
+            existing.paint = pHex;
+            try { if (existing.mesh && existing.mesh.paintMat) existing.mesh.paintMat.color.set(pHex); } catch (e) {}
+          }
+          return existing;
+        }
+        const paintCfg = { name: info.name || 'Rival', hex: pHex, metalness: 0.58, roughness: 0.28 };
+        const vis = buildCarByType('proto', paintCfg, false);
+        vis.root.traverse(ch => {
+          if (ch.isMesh) {
+            ch.frustumCulled = false;
+            ch.castShadow = false;
+            if (ch.material && 'polygonOffset' in ch.material) {
+              ch.material.polygonOffset = true;
+              ch.material.polygonOffsetFactor = -1;
+            }
+          }
+        });
+        const initX = typeof info.x === 'number' ? info.x : player.pos.x + 5;
+        const initY = Math.max(0.03, (typeof info.y === 'number' ? info.y : 0) + 0.03);
+        const initZ = typeof info.z === 'number' ? info.z : player.pos.z + 5;
+        vis.root.position.set(initX, initY, initZ);
+        vis.root.rotation.set(0, info.h || 0, 0);
         scene.add(vis.root);
         mp.remotes[uid] = {
           name: info.name || 'Rival',
+          paint: pHex,
           mesh: vis,
-          targetPos: new THREE.Vector3(info.x || player.pos.x, info.y || 0, info.z || player.pos.z),
-          targetRotY: info.h || 0
+          targetPos: new THREE.Vector3(initX, initY, initZ),
+          targetRotY: info.h || 0,
+          spd: info.spd || 0,
+          raceDist: typeof info.raceDist === 'number' ? info.raceDist : -50
         };
         return mp.remotes[uid];
       }
@@ -9930,7 +10059,7 @@
             card.className = 'flex items-center justify-between gap-2 px-3 py-2.5 rounded-xl bg-gradient-to-r from-emerald-500/15 to-slate-800/80 border border-emerald-400/35';
             card.innerHTML = `<div class="flex items-center gap-2.5 min-w-0">` +
               `<div class="w-7 h-7 rounded-lg bg-emerald-400/20 text-emerald-300 font-black text-xs flex items-center justify-center shrink-0">${idx + 1}</div>` +
-              `<div class="min-w-0"><div class="text-xs font-extrabold text-white truncate">${safeHtml(p.name || 'Driver')}${isMe ? ' (You)' : ''}</div>` +
+              `<div class="min-w-0"><div class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full border border-white/50 shrink-0" style="background:${safeHtml(p.paint || '#38bdf8')}"></span><span class="text-xs font-extrabold text-white truncate">${safeHtml(p.name || 'Driver')}${isMe ? ' (You)' : ''}</span></div>` +
               `<div class="text-[9.5px] text-amber-300 font-bold uppercase">${safeHtml(tierLabel)}</div></div></div>` +
               `<span class="px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300 text-[9.5px] font-black shrink-0">${idx === 0 ? '👑 HOST' : 'READY'}</span>`;
             screenSlots.appendChild(card);
@@ -9993,30 +10122,57 @@
               return;
             }
             if (typeof meta.maxPlayers === 'number') updateMaxPlayersButtonsUI(cap);
-            enterMpRoomInternal(normCode, false);
+            enterMpRoomInternal(normCode, false, pMap);
           }).catch(() => enterMpRoomInternal(normCode, false));
           return;
         }
         enterMpRoomInternal(normCode, true);
       }
 
-      function enterMpRoomInternal(normCode, isHost) {
+      function enterMpRoomInternal(normCode, isHost, existingPlayers) {
         leaveMpRoom(true);
         mp.roomCode = normCode;
         mp.isHost = !!isHost;
         mp.roomRef = mp.db.ref('rooms/' + mp.roomCode);
         mp.playersRef = mp.roomRef.child('players');
+
+        const others = existingPlayers || {};
+        const usedColors = new Set();
+        const usedSlots = new Set();
+        Object.entries(others).forEach(([uid, p]) => {
+          if (uid === mp.uid || !p) return;
+          if (p.paint) usedColors.add(String(p.paint).toLowerCase());
+          if (typeof p.slotIndex === 'number') usedSlots.add(p.slotIndex);
+        });
+        let assignedSlot = 0;
+        while (usedSlots.has(assignedSlot) && assignedSlot < 6) assignedSlot++;
+        mp.mySlotIndex = assignedSlot;
+
+        let assignedColor = ROOM_CAR_COLORS[assignedSlot % ROOM_CAR_COLORS.length].hex;
+        for (let ci = 0; ci < ROOM_CAR_COLORS.length; ci++) {
+          if (!usedColors.has(ROOM_CAR_COLORS[ci].hex.toLowerCase())) {
+            assignedColor = ROOM_CAR_COLORS[ci].hex;
+            break;
+          }
+        }
+        mp.myRoomPaint = assignedColor;
+        applyPlayerRoomColor(assignedColor);
+
+        aiCars.forEach(ai => { if (ai.visual && ai.visual.root) ai.visual.root.visible = false; });
+
         const pName = getCurrentPlayerName();
         const myRef = mp.playersRef.child(mp.uid);
         myRef.set({
           name: pName,
           rankTier: getRankTier(rankState.rp).cur.name,
-          paint: (PAINTS[state.paintIndex] || PAINTS[0]).hex,
+          paint: assignedColor,
+          slotIndex: assignedSlot,
           x: Math.round(player.pos.x * 100) / 100,
           y: 0,
           z: Math.round(player.pos.z * 100) / 100,
           h: player.heading,
           spd: 0,
+          raceDist: player.raceDist || -50,
           levelIdx: state.currentLevelIndex
         });
         myRef.onDisconnect().remove();
@@ -10032,15 +10188,63 @@
         mp.playersRef.on('value', snap => {
           const val = snap.val() || {};
           renderMpPlayerList(val);
+          const keys = Object.keys(val);
+          if (val[mp.uid] && typeof val[mp.uid].slotIndex === 'number') {
+            mp.mySlotIndex = val[mp.uid].slotIndex;
+          } else {
+            const idx = keys.indexOf(mp.uid);
+            if (idx >= 0) mp.mySlotIndex = idx;
+          }
           Object.keys(mp.remotes).forEach(uid => {
             if (!val[uid]) { scene.remove(mp.remotes[uid].mesh.root); delete mp.remotes[uid]; }
           });
+          let remoteCount = 0;
           Object.entries(val).forEach(([uid, info]) => {
-            if (uid === mp.uid) return;
+            if (uid === mp.uid || !info) return;
+            remoteCount++;
             const r = ensureRemoteCar(uid, info);
-            r.targetPos.set(info.x || 0, info.y || 0, info.z || 0);
-            r.targetRotY = info.h || 0;
+            if (typeof info.x === 'number' && typeof info.z === 'number') {
+              r.targetPos.set(info.x, Math.max(0.03, (info.y || 0) + 0.03), info.z);
+            }
+            if (typeof info.h === 'number') r.targetRotY = info.h;
+            if (typeof info.spd === 'number') r.spd = info.spd;
+            if (typeof info.raceDist === 'number') r.raceDist = info.raceDist;
           });
+          if (remoteCount > 0 && (state.mode === 'racing' || state.mode === 'countdown')) {
+            mp.hadOpponentsInRace = true;
+          }
+          // OPPONENT LEFT -> INSTANT VICTORY FOR REMAINING PLAYER!
+          if (remoteCount === 0 && mp.hadOpponentsInRace && (state.mode === 'racing' || state.mode === 'countdown')) {
+            mp.hadOpponentsInRace = false;
+            finishRace(true);
+            return;
+          }
+          // RANKED MATCHMAKING QUEUE CHECK (Real players only, starts automatically when >= 2 players found!)
+          if (mp.isRankedQueueRoom && state.mode === 'menu') {
+            const totalInQ = Object.keys(val).length;
+            const qCnt = document.getElementById('rankQueueCount');
+            const qTitle = document.getElementById('rankQueueTitle');
+            const qSub = document.getElementById('rankQueueSub');
+            if (qCnt) qCnt.textContent = `${totalInQ} / 6`;
+            if (totalInQ >= 2) {
+              if (qTitle) qTitle.textContent = `Match Found! (${totalInQ} Players)`;
+              if (qSub) qSub.textContent = 'Starting Ranked Race in 3 seconds...';
+              if (mp.isHost && !mp.rankedAutoStartTimer) {
+                mp.rankedAutoStartTimer = setTimeout(() => {
+                  mp.rankedAutoStartTimer = null;
+                  if (mp.roomRef && mp.isRankedQueueRoom && state.mode === 'menu') {
+                    const qKey = 'rooms/_rankedQueue_' + (rankState.format || 'sprint');
+                    mp.db.ref(qKey).remove().catch(() => {});
+                    mp.roomRef.child('meta').update({ state: 'racing', isRanked: true, levelIdx: state.currentLevelIndex });
+                  }
+                }, 3000);
+              }
+            } else {
+              if (mp.rankedAutoStartTimer) { clearTimeout(mp.rankedAutoStartTimer); mp.rankedAutoStartTimer = null; }
+              if (qTitle) qTitle.textContent = 'Searching for Online Players...';
+              if (qSub) qSub.textContent = 'Waiting for opponent (Real Players Only · No Bots)';
+            }
+          }
         });
 
         mp.roomRef.child('meta').on('value', snap => {
@@ -10063,8 +10267,12 @@
           }
           if (meta.state === 'racing' && state.mode === 'menu') {
             document.getElementById('mpOverlay').classList.add('hidden');
+            document.getElementById('rankOverlay').classList.add('hidden');
+            const qp = document.getElementById('rankQueuePanel');
+            if (qp) qp.classList.add('hidden');
             closeCustomRoomScreen();
-            state.isRankedRace = false;
+            state.isRankedRace = !!(meta.isRanked || mp.isRankedQueueRoom);
+            mp.isRankedQueueRoom = false;
             startCountdown();
           }
         });
@@ -10076,7 +10284,7 @@
         document.getElementById('mpRoomPanel').classList.remove('hidden');
         updatePresence(mp.roomCode);
         setMpStatus('bg-emerald-400', `Joined Room ${mp.roomCode}`);
-        openCustomRoomScreen();
+        if (!mp.isRankedQueueRoom) openCustomRoomScreen();
       }
 
       function leaveMpRoom(silent) {
@@ -10088,7 +10296,10 @@
           if (mp.roomRef) mp.roomRef.child('meta').off();
         } catch (e) {}
         clearRemoteCars();
-        mp.roomCode = null; mp.isHost = false; mp.playersRef = null; mp.roomRef = null;
+        if (mp.rankedAutoStartTimer) { clearTimeout(mp.rankedAutoStartTimer); mp.rankedAutoStartTimer = null; }
+        mp.roomCode = null; mp.isHost = false; mp.playersRef = null; mp.roomRef = null; mp.mySlotIndex = 0; mp.hadOpponentsInRace = false; mp.isRankedQueueRoom = false;
+        aiCars.forEach(ai => { if (ai.visual && ai.visual.root) ai.visual.root.visible = true; });
+        if (PAINTS[state.paintIndex]) applyPlayerRoomColor(PAINTS[state.paintIndex].hex);
         updatePresence(null);
         const rp = document.getElementById('mpRoomPanel');
         if (rp) rp.classList.add('hidden');
@@ -10100,10 +10311,18 @@
 
       function updateMultiplayerSync(dt) {
         if (!mp.connected || !mp.playersRef || !mp.uid) return;
+        const smoothAlpha = 1 - Math.exp(-12 * Math.min(0.05, dt));
         Object.values(mp.remotes).forEach(r => {
-          r.mesh.root.position.lerp(r.targetPos, Math.min(1, dt * 10));
-          const diff = Math.atan2(Math.sin(r.targetRotY - r.mesh.root.rotation.y), Math.cos(r.targetRotY - r.mesh.root.rotation.y));
-          r.mesh.root.rotation.y += diff * Math.min(1, dt * 10);
+          if (!r.mesh || !r.mesh.root) return;
+          const distSq = r.mesh.root.position.distanceToSquared(r.targetPos);
+          if (distSq > 625) {
+            r.mesh.root.position.copy(r.targetPos);
+            r.mesh.root.rotation.y = r.targetRotY;
+          } else {
+            r.mesh.root.position.lerp(r.targetPos, smoothAlpha);
+            const diff = Math.atan2(Math.sin(r.targetRotY - r.mesh.root.rotation.y), Math.cos(r.targetRotY - r.mesh.root.rotation.y));
+            r.mesh.root.rotation.y += diff * smoothAlpha;
+          }
         });
         mp.syncTimer += dt;
         if (mp.syncTimer >= 0.066) {
@@ -10113,7 +10332,8 @@
             y: Math.round((player.y || 0) * 100) / 100,
             z: Math.round(player.pos.z * 100) / 100,
             h: Math.round((player.heading + player.driftFactor * 0.55) * 1000) / 1000,
-            spd: Math.round(player.speed * 10) / 10
+            spd: Math.round(player.speed * 10) / 10,
+            raceDist: Math.round((player.raceDist || 0) * 10) / 10
           });
         }
       }
@@ -10363,6 +10583,7 @@
         document.getElementById('rankOverlay').classList.remove('hidden');
       });
       document.getElementById('btnCloseRank').addEventListener('click', () => {
+        cancelRankedMatchmaking();
         document.getElementById('rankOverlay').classList.add('hidden');
       });
       document.getElementById('btnRankFmtSprint').addEventListener('click', () => {
@@ -10375,13 +10596,83 @@
         document.getElementById('btnRankFmtLong').className = 'py-2 px-3 rounded-xl text-xs font-black border border-amber-400 bg-amber-500/20 text-amber-200 transition';
         document.getElementById('btnRankFmtSprint').className = 'py-2 px-3 rounded-xl text-xs font-bold border border-white/15 bg-white/5 text-slate-300 transition';
       });
-      document.getElementById('btnStartRankedMatch').addEventListener('click', () => {
-        const pool = LEVELS.map((lv, idx) => ({ lv, idx })).filter(x => rankState.format === 'long' ? !!x.lv.isLong : !x.lv.isLong);
-        const pick = pool[Math.floor(Math.random() * pool.length)] || { idx: 0 };
-        selectLevel(pick.idx);
-        state.isRankedRace = true;
+      function exitCurrentRaceToMenu() {
+        document.getElementById('pauseOverlay').classList.add('hidden');
+        document.getElementById('wreckedOverlay').classList.add('hidden');
+        document.getElementById('countdownOverlay').classList.add('hidden');
+        document.getElementById('finishOverlay').classList.add('hidden');
         document.getElementById('rankOverlay').classList.add('hidden');
-        startCountdown();
+        state.mode = 'menu';
+        state.isRankedRace = false;
+        if (typeof mp !== 'undefined' && mp.roomCode) {
+          leaveMpRoom(false);
+        } else {
+          document.getElementById('startOverlay').classList.remove('hidden');
+        }
+        renderLevelList();
+      }
+      document.getElementById('btnPauseExitMenu').addEventListener('click', exitCurrentRaceToMenu);
+      document.getElementById('btnWreckExitMenu').addEventListener('click', exitCurrentRaceToMenu);
+      document.getElementById('btnRefreshRankLb').addEventListener('click', renderRankLeaderboard);
+
+      function cancelRankedMatchmaking() {
+        const qp = document.getElementById('rankQueuePanel');
+        const btn = document.getElementById('btnStartRankedMatch');
+        if (qp) qp.classList.add('hidden');
+        if (btn) btn.classList.remove('hidden');
+        if (mp.isRankedQueueRoom && mp.isHost && mp.db) {
+          mp.db.ref('rooms/_rankedQueue_' + (rankState.format || 'sprint')).remove().catch(() => {});
+        }
+        if (mp.isRankedQueueRoom) leaveMpRoom(true);
+      }
+      document.getElementById('btnCancelRankQueue').addEventListener('click', cancelRankedMatchmaking);
+
+      document.getElementById('btnStartRankedMatch').addEventListener('click', () => {
+        if (!mp.connected || !mp.db) {
+          setMpStatus('bg-amber-400', 'Connecting to Firebase...');
+          return;
+        }
+        const fmt = rankState.format || 'sprint';
+        const qPath = 'rooms/_rankedQueue_' + fmt;
+        const qp = document.getElementById('rankQueuePanel');
+        const btn = document.getElementById('btnStartRankedMatch');
+        if (qp) qp.classList.remove('hidden');
+        if (btn) btn.classList.add('hidden');
+
+        mp.db.ref(qPath).once('value').then(qSnap => {
+          const qVal = qSnap.val();
+          const fresh = qVal && qVal.roomCode && (Date.now() - (qVal.createdAt || 0) < 180000);
+          if (fresh) {
+            // Check if that queued room is still waiting and has space
+            return mp.db.ref('rooms/' + qVal.roomCode).once('value').then(rSnap => {
+              const rData = rSnap.val() || {};
+              const rMeta = rData.meta || {};
+              const rPlayers = rData.players || {};
+              const pCount = Object.keys(rPlayers).length;
+              if (rMeta.state === 'lobby' && pCount >= 1 && pCount < 6) {
+                mp.isRankedQueueRoom = true;
+                if (typeof rMeta.levelIdx === 'number') selectLevel(rMeta.levelIdx);
+                enterMpRoomInternal(qVal.roomCode, false, rPlayers);
+                return true;
+              }
+              return false;
+            });
+          }
+          return false;
+        }).then(joinedExisting => {
+          if (joinedExisting) return;
+          // Create a new Ranked Matchmaking room & publish to queue
+          const pool = LEVELS.map((lv, idx) => ({ lv, idx })).filter(x => fmt === 'long' ? !!x.lv.isLong : !x.lv.isLong);
+          const pick = pool[Math.floor(Math.random() * pool.length)] || { idx: 0 };
+          selectLevel(pick.idx);
+          const code = 'RANK-' + Math.floor(1000 + Math.random() * 9000);
+          mp.maxPlayers = 6;
+          mp.isRankedQueueRoom = true;
+          enterMpRoomInternal(code, true, {});
+          if (mp.roomRef) mp.roomRef.child('meta').update({ isRanked: true, maxPlayers: 6 });
+          mp.db.ref(qPath).set({ roomCode: code, levelIdx: pick.idx, hostUid: mp.uid, createdAt: Date.now() });
+          mp.db.ref(qPath).onDisconnect().remove();
+        }).catch(() => cancelRankedMatchmaking());
       });
 
       document.getElementById('btnMpCreate').addEventListener('click', () => {
