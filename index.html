@@ -606,14 +606,7 @@
           </div>
         </div>
 
-        <details class="rounded-xl bg-white/5 border border-white/10 p-2.5">
-          <summary class="text-[10px] font-bold uppercase tracking-wider text-sky-300 cursor-pointer">Firebase Config Setup</summary>
-          <p class="text-[10px] text-slate-400 mt-1.5 leading-relaxed">
-            Pre-configured for <code class="text-slate-200">apex-carbon</code>. Override below only if using another project.
-          </p>
-          <textarea id="mpConfigInput" rows="4" placeholder='{"apiKey":"...","authDomain":"...","databaseURL":"https://...firebasedatabase.app","projectId":"..."}' class="mt-2 w-full bg-slate-950/90 border border-white/15 rounded-lg p-2 text-[10px] font-mono text-emerald-200 outline-none focus:border-sky-400"></textarea>
-          <button id="btnMpSaveConfig" class="mt-2 w-full bg-sky-500/20 hover:bg-sky-500/30 border border-sky-400/40 text-sky-200 font-bold py-1.5 rounded-lg text-[10px] transition">Save &amp; Connect Firebase</button>
-        </details>
+
       </div>
 
       <!-- TAB 2: FRIEND LIST, REQUESTS & RACE INVITES -->
@@ -8963,12 +8956,8 @@
         }
       }
 
-      const savedFbRaw = (() => { try { return localStorage.getItem('apex_carbon_fb_cfg'); } catch (e) { return null; } })();
-      const initialFbCfg = DEFAULT_FIREBASE_CONFIG || parseFirebaseConfig(savedFbRaw);
-      if (savedFbRaw && document.getElementById('mpConfigInput')) {
-        document.getElementById('mpConfigInput').value = savedFbRaw;
-      }
-      if (initialFbCfg) initFirebaseFromConfig(initialFbCfg);
+      try { localStorage.removeItem('apex_carbon_fb_cfg'); } catch (e) {}
+      if (DEFAULT_FIREBASE_CONFIG) initFirebaseFromConfig(DEFAULT_FIREBASE_CONFIG);
 
       document.getElementById('btnOpenMp').addEventListener('click', () => {
         document.getElementById('mpOverlay').classList.remove('hidden');
@@ -8976,13 +8965,7 @@
       document.getElementById('btnCloseMp').addEventListener('click', () => {
         document.getElementById('mpOverlay').classList.add('hidden');
       });
-      document.getElementById('btnMpSaveConfig').addEventListener('click', () => {
-        const raw = document.getElementById('mpConfigInput').value;
-        const cfg = parseFirebaseConfig(raw);
-        if (!cfg) { setMpStatus('bg-rose-400', 'Invalid config — include apiKey & databaseURL'); return; }
-        try { localStorage.setItem('apex_carbon_fb_cfg', JSON.stringify(cfg)); } catch (e) {}
-        initFirebaseFromConfig(cfg);
-      });
+
       document.getElementById('btnMpCreate').addEventListener('click', () => {
         const code = 'APEX-' + Math.floor(1000 + Math.random() * 9000);
         joinMpRoom(code, true);
