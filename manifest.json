@@ -1,0 +1,10 @@
+{
+  "name": "APEX CARBON 3D Racing",
+  "short_name": "APEX CARBON",
+  "description": "3D browser racing game with 24 skyline circuits, gardens, and stunts.",
+  "start_url": "./index.html",
+  "display": "fullscreen",
+  "orientation": "landscape",
+  "background_color": "#07090f",
+  "theme_color": "#07090f"
+}
