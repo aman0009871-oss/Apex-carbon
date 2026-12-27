@@ -1276,7 +1276,7 @@
         paintIndex: 0,
         clearcoat: 1.0,
         clearcoatRoughness: 0.04,
-        planarIntensity: 0.78,
+        planarIntensity: (/Android|iPhone|iPad|iPod/i.test(navigator.userAgent || '') || ('ontouchstart' in window && Math.min(window.screen.width, window.screen.height) <= 900)) ? 0.0 : 0.65,
         pomScale: 0.05,
         motionBlurStrength: 0.65,
         bloomStrength: 0.55,
@@ -1625,17 +1625,18 @@
       // 3. WEBGL RENDERER, CAMERAS, PLANAR RT, DYNAMIC CUBECAMERA & MOTION BLUR RT
       // =========================================================================
       const viewport = document.getElementById('viewport');
+      const isMobilePerf = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent || '') || ('ontouchstart' in window && Math.min(window.screen.width, window.screen.height) <= 900);
       const renderer = new THREE.WebGLRenderer({
         antialias: true,
         powerPreference: 'high-performance'
       });
-      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, isMobilePerf ? 1.35 : 1.5));
       renderer.setSize(viewport.clientWidth, viewport.clientHeight);
       renderer.toneMapping = THREE.ACESFilmicToneMapping;
       renderer.toneMappingExposure = 0.92;
       renderer.outputEncoding = THREE.sRGBEncoding;
       renderer.shadowMap.enabled = true;
-      renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+      renderer.shadowMap.type = isMobilePerf ? THREE.BasicShadowMap : THREE.PCFShadowMap;
       viewport.appendChild(renderer.domElement);
 
       const scene = new THREE.Scene();
@@ -1866,8 +1867,8 @@
       // Cascade 0 (Near): Primary Key Sun with crisp soft shadows tightly tracking the player car
       const csmNearLight = new THREE.DirectionalLight(0xfff1d6, 1.95);
       csmNearLight.castShadow = true;
-      csmNearLight.shadow.mapSize.width = 1024;
-      csmNearLight.shadow.mapSize.height = 1024;
+      csmNearLight.shadow.mapSize.width = isMobilePerf ? 512 : 1024;
+      csmNearLight.shadow.mapSize.height = isMobilePerf ? 512 : 1024;
       csmNearLight.shadow.camera.near = 2;
       csmNearLight.shadow.camera.far = 150;
       csmNearLight.shadow.camera.left = -22;
@@ -1884,6 +1885,7 @@
       csmFarLight.castShadow = false;
       csmFarLight.shadow.mapSize.width = 512;
       csmFarLight.shadow.mapSize.height = 512;
+      if (isMobilePerf) csmFarLight.castShadow = false;
       csmFarLight.shadow.camera.near = 10;
       csmFarLight.shadow.camera.far = 320;
       csmFarLight.shadow.camera.left = -120;
@@ -7885,7 +7887,7 @@
         }
 
         // Pass 2: Fast Planar Reflection Pass (256px, every 3rd frame, 240m far clip = 6x faster!)
-        if (state.planarIntensity > 0.01 && (state.frameCount <= 2 || state.frameCount % 3 === 0)) {
+        if (state.planarIntensity > 0.01 && !isMobilePerf && (state.frameCount <= 2 || state.frameCount % 6 === 0)) {
           reflectCamera.fov = camera.fov;
           reflectCamera.aspect = camera.aspect;
           reflectCamera.near = camera.near;
@@ -7916,7 +7918,7 @@
         const speedBlur = (state.mode === 'racing' && player.isNitro)
           ? Math.max(0, (kmh - 120) / 180) * state.motionBlurStrength * 0.9
           : 0.0;
-        const usePost = speedBlur > 0.05;
+        const usePost = !isMobilePerf && speedBlur > 0.05;
         if (usePost) {
           postUniforms.uBlurStrength.value = Math.min(1.2, speedBlur);
           postUniforms.uBloomStrength.value = state.bloomStrength * 0.6;
@@ -8655,7 +8657,7 @@
 
       function handleResize() {
         const w = Math.max(1, viewport.clientWidth), h = Math.max(1, viewport.clientHeight);
-        const dpr = Math.min((window.devicePixelRatio || 1) * state.resScale, 1.75);
+        const dpr = Math.min((window.devicePixelRatio || 1) * state.resScale, isMobilePerf ? 1.35 : 1.5);
         camera.aspect = w / h; camera.updateProjectionMatrix();
         renderer.setPixelRatio(dpr);
         renderer.setSize(w, h);
@@ -8779,7 +8781,7 @@
         document.getElementById('hudPos').textContent = String(rank);
 
         updateAudio(kmh, rpmNorm, isDrifting, player.isNitro);
-        if (state.frameCount % 3 === 0) drawMinimap();
+        if (state.frameCount % (isMobilePerf ? 6 : 3) === 0) drawMinimap();
       }
 
       // =========================================================================
