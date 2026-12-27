@@ -206,11 +206,19 @@
     </div>
   </div>
 
+  <!-- Floating Showcase Back Button (always visible in Showcase mode) -->
+  <button id="btnShowcaseBack" type="button" class="fixed top-3 left-3 z-40 hidden flex items-center gap-1.5 glass-strong hover:bg-white/15 text-white font-extrabold px-3.5 py-2 rounded-xl text-xs shadow-xl border border-white/20 transition">
+    ← Back to Menu
+  </button>
+
   <!-- Clean Tabbed Studio Panel -->
   <div id="studioPanel" class="fixed top-14 right-3 z-30 w-72 max-w-[calc(100vw-24px)] max-h-[calc(100vh-76px)] overflow-y-auto glass-strong rounded-2xl p-3.5 shadow-2xl border border-white/15 hidden">
     <div class="flex items-center justify-between mb-2.5">
       <span class="text-xs font-extrabold uppercase tracking-wider text-white">Studio</span>
-      <button id="btnCloseStudio" class="text-slate-400 hover:text-white text-xs font-bold px-2 py-0.5 rounded-lg hover:bg-white/10 transition">✕</button>
+      <div class="flex items-center gap-1.5">
+        <button id="btnStudioBackMenu" type="button" class="hidden text-[10px] font-bold text-sky-300 hover:text-sky-200 bg-sky-500/15 border border-sky-400/30 px-2 py-0.5 rounded-lg transition">← Menu</button>
+        <button id="btnCloseStudio" class="text-slate-400 hover:text-white text-xs font-bold px-2 py-0.5 rounded-lg hover:bg-white/10 transition">✕</button>
+      </div>
     </div>
 
     <!-- Clean 3-Tab Switcher -->
@@ -489,7 +497,27 @@
         <h1 class="text-xl sm:text-2xl font-black italic tracking-tight text-white leading-none">
           APEX <span class="text-sky-400">CARBON</span>
         </h1>
-        <span id="careerStarsSummary" class="text-[10px] font-extrabold uppercase tracking-wider text-amber-300">★ 0/45</span>
+        <span id="careerStarsSummary" class="text-[10px] font-extrabold uppercase tracking-wider text-amber-300">★ 0/84</span>
+      </div>
+
+      <!-- Editable Game ID & Rank Profile Card -->
+      <div class="mt-2.5 p-2.5 rounded-xl bg-slate-900/80 border border-white/12 space-y-1.5">
+        <div class="flex items-center justify-between gap-2">
+          <div class="min-w-0">
+            <div class="flex items-center gap-1.5">
+              <span id="homePlayerName" class="text-xs font-extrabold text-white truncate">Driver</span>
+              <span id="homeRankBadge" class="px-1.5 py-0.5 rounded bg-amber-500/20 border border-amber-400/40 text-amber-300 text-[9px] font-black uppercase shrink-0">BRONZE · 100 RP</span>
+            </div>
+            <div class="text-[9.5px] text-slate-400 font-semibold tracking-wider mt-0.5">
+              GAME ID: <span id="homeFriendCode" class="text-sky-300 font-black">APX-....</span>
+            </div>
+          </div>
+          <button id="btnHomeEditName" type="button" class="shrink-0 px-2 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-sky-300 text-[10px] font-bold transition">✏️ Edit</button>
+        </div>
+        <div id="homeNameEditRow" class="hidden flex items-center gap-1.5 pt-1">
+          <input id="homeNameInput" type="text" maxlength="16" placeholder="Enter Game Name" class="flex-1 bg-slate-950/90 border border-sky-400/50 rounded-lg px-2 py-1 text-[11px] text-white outline-none" />
+          <button id="btnHomeSaveName" type="button" class="bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black px-2.5 py-1 rounded-lg text-[10px] transition">Save</button>
+        </div>
       </div>
 
       <div id="modelStatusPill" class="mt-1.5 inline-flex items-center gap-1.5 text-[10px] text-slate-300">
@@ -501,7 +529,6 @@
       <div class="mt-3">
         <div class="flex items-center justify-between mb-1.5">
           <span class="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Career Levels</span>
-          <button id="btnUnlockAllLevels" class="text-[9px] font-bold uppercase tracking-wider text-sky-300 hover:text-sky-200 transition">Unlock All</button>
         </div>
         <div id="levelList" class="space-y-1.5 max-h-[205px] overflow-y-auto pr-1"></div>
       </div>
@@ -513,12 +540,16 @@
         <div id="startSwatches" class="flex items-center gap-2"></div>
       </div>
 
-      <div class="grid grid-cols-3 gap-2 mt-4">
+      <div class="grid grid-cols-2 gap-2 mt-3.5">
         <button id="btnStartRace" class="bg-sky-500 hover:bg-sky-400 text-slate-950 font-extrabold py-2.5 rounded-xl text-xs tracking-wide transition shadow-lg shadow-sky-500/20">
           RACE
         </button>
-        <button id="btnOpenMp" class="bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold py-2.5 rounded-xl text-xs tracking-wide transition shadow-lg shadow-emerald-500/20">
+        <button id="btnOpenRank" class="bg-gradient-to-r from-amber-400 to-orange-500 hover:from-amber-300 hover:to-orange-400 text-slate-950 font-black py-2.5 rounded-xl text-xs tracking-wide transition shadow-lg shadow-amber-500/20">
+          🏆 RANKED
+        </button>
+        <button id="btnOpenMp" class="relative bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold py-2.5 rounded-xl text-xs tracking-wide transition shadow-lg shadow-emerald-500/20 flex items-center justify-center gap-1.5">
           ONLINE
+          <span id="homeOnlineNotifBadge" class="hidden px-1.5 py-0.5 rounded-full bg-rose-600 text-white text-[9px] font-black leading-none">0</span>
         </button>
         <button id="btnStartShowcase" class="bg-white/10 hover:bg-white/15 border border-white/15 text-white font-bold py-2.5 rounded-xl text-xs transition">
           SHOWCASE
@@ -545,8 +576,14 @@
             <img id="authAvatarImg" src="" alt="" class="hidden w-9 h-9 rounded-full border border-emerald-400/50 object-cover shrink-0" />
             <div id="authAvatarFallback" class="w-9 h-9 rounded-full bg-gradient-to-br from-sky-500 to-emerald-500 text-slate-950 font-black text-sm flex items-center justify-center shrink-0">D</div>
             <div class="min-w-0">
-              <div id="authDisplayName" class="text-xs font-extrabold text-white truncate">Guest Driver</div>
-              <div id="authBadge" class="text-[10px] text-slate-400 truncate">Not signed in</div>
+              <div class="flex items-center gap-1.5">
+                <div id="authDisplayName" class="text-xs font-extrabold text-white truncate">Guest Driver</div>
+                <button id="btnMpEditName" type="button" class="text-[9px] font-bold text-sky-300 hover:text-sky-200 bg-white/10 px-1.5 py-0.5 rounded transition shrink-0">✏️ Edit</button>
+              </div>
+              <div class="flex items-center gap-1.5 mt-0.5">
+                <span id="mpRankBadge" class="px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 text-[9px] font-black uppercase shrink-0">BRONZE</span>
+                <div id="authBadge" class="text-[10px] text-slate-400 truncate">Not signed in</div>
+              </div>
             </div>
           </div>
           <button id="btnGoogleSignIn" class="shrink-0 flex items-center gap-1.5 bg-white hover:bg-slate-100 text-slate-900 font-bold px-3 py-1.5 rounded-xl text-[11px] shadow transition">
@@ -584,6 +621,42 @@
           <input id="mpNameInput" type="text" maxlength="16" value="Driver" placeholder="Your name" class="mt-1 w-full bg-slate-900/90 border border-white/15 rounded-xl px-3 py-2 text-xs text-white outline-none focus:border-emerald-400" />
         </div>
 
+        <!-- Free Fire-Style Track Picker with Live Mini-Map Preview -->
+        <div class="rounded-2xl bg-slate-900/75 border border-white/12 p-2.5 space-y-2">
+          <label class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Select Racing Track</label>
+          <select id="mpTrackSelect" class="w-full bg-slate-950/90 border border-white/15 rounded-xl px-2.5 py-2 text-xs text-white outline-none focus:border-emerald-400"></select>
+          <div class="space-y-2 bg-slate-950/70 rounded-xl p-2 border border-white/10">
+            <canvas id="mpTrackPreviewCanvas" width="320" height="148" class="w-full h-[126px] rounded-lg bg-slate-900 border border-white/15 block"></canvas>
+            <div class="min-w-0 space-y-1 px-0.5">
+              <div class="flex items-center justify-between gap-2">
+                <div id="mpPreviewTitle" class="text-xs font-extrabold text-white truncate">Klyde Botanical Sprint</div>
+                <span id="mpPreviewLength" class="text-[10px] font-black text-emerald-300 shrink-0">2.4 KM</span>
+              </div>
+              <div id="mpPreviewSub" class="text-[9.5px] text-slate-400 truncate">MORNING GARDENS · WIDE PARKWAY</div>
+              <div class="flex flex-wrap gap-1">
+                <span id="mpPreviewLaps" class="px-1.5 py-0.5 rounded bg-sky-500/20 text-sky-300 text-[9px] font-bold">1 LAP</span>
+                <span id="mpPreviewEnv" class="px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 text-[9px] font-bold uppercase">MORNING</span>
+                <span id="mpPreviewDiff" class="px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 text-[9px] font-bold uppercase">ROOKIE</span>
+                <span id="mpPreviewLongBadge" class="hidden px-1.5 py-0.5 rounded bg-fuchsia-500/25 border border-fuchsia-400/40 text-fuchsia-200 text-[9px] font-black uppercase">LONG RACE</span>
+              </div>
+            </div>
+          </div>
+          <!-- Max Players Selector (2 to 6 like Free Fire Custom Room) -->
+          <div class="pt-0.5">
+            <div class="flex items-center justify-between mb-1">
+              <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Max Players</span>
+              <span id="mpMaxPlayersLabel" class="text-[10px] font-black text-emerald-300">4 Players</span>
+            </div>
+            <div id="mpMaxPlayersGroup" class="grid grid-cols-5 gap-1">
+              <button type="button" data-maxp="2" class="mp-maxp-btn py-1.5 rounded-lg text-xs font-black border border-white/15 bg-white/5 text-slate-300 transition">2</button>
+              <button type="button" data-maxp="3" class="mp-maxp-btn py-1.5 rounded-lg text-xs font-black border border-white/15 bg-white/5 text-slate-300 transition">3</button>
+              <button type="button" data-maxp="4" class="mp-maxp-btn py-1.5 rounded-lg text-xs font-black border border-emerald-400 bg-emerald-500 text-slate-950 transition">4</button>
+              <button type="button" data-maxp="5" class="mp-maxp-btn py-1.5 rounded-lg text-xs font-black border border-white/15 bg-white/5 text-slate-300 transition">5</button>
+              <button type="button" data-maxp="6" class="mp-maxp-btn py-1.5 rounded-lg text-xs font-black border border-white/15 bg-white/5 text-slate-300 transition">6</button>
+            </div>
+          </div>
+        </div>
+
         <div class="grid grid-cols-2 gap-2">
           <button id="btnMpCreate" class="bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold py-2.5 rounded-xl text-xs transition">Create Room</button>
           <button id="btnMpPublic" class="bg-sky-500 hover:bg-sky-400 text-slate-950 font-extrabold py-2.5 rounded-xl text-xs transition">Public Auto-Join</button>
@@ -594,13 +667,31 @@
           <button id="btnMpJoin" class="bg-white/15 hover:bg-white/25 border border-white/20 text-white font-bold px-4 rounded-xl text-xs transition">Join</button>
         </div>
 
-        <div id="mpRoomPanel" class="hidden rounded-2xl bg-slate-900/70 border border-emerald-400/30 p-3 space-y-2">
-          <div class="flex items-center justify-between">
-            <span class="text-[10px] uppercase font-bold text-slate-400">Room Code</span>
-            <span id="mpActiveRoomCode" class="text-sm font-black tracking-wider text-emerald-300">APEX-0000</span>
+        <!-- Free Fire-Style Active Custom Room Panel -->
+        <div id="mpRoomPanel" class="hidden rounded-2xl bg-slate-900/80 border border-emerald-400/35 p-3 space-y-2.5">
+          <div class="flex items-center justify-between gap-2">
+            <div>
+              <div class="text-[9px] uppercase font-bold text-slate-400 tracking-wider">Room Code</div>
+              <div id="mpActiveRoomCode" class="text-sm font-black tracking-wider text-emerald-300">APEX-0000</div>
+            </div>
+            <div class="flex gap-1.5">
+              <button id="btnMpCopyRoom" class="bg-white/10 hover:bg-white/20 text-white font-bold px-2.5 py-1 rounded-lg text-[10px] transition">Copy</button>
+              <button id="btnMpShareRoom" class="bg-sky-500/20 hover:bg-sky-500/35 border border-sky-400/40 text-sky-200 font-bold px-2.5 py-1 rounded-lg text-[10px] transition">Share</button>
+            </div>
+          </div>
+          <div class="flex items-center justify-between text-[11px] bg-white/5 rounded-lg px-2.5 py-1.5">
+            <span id="mpActiveTrackName" class="text-sky-300 font-extrabold truncate">L1 · Klyde Botanical Sprint</span>
+            <span id="mpSlotCounter" class="text-emerald-300 font-black shrink-0 ml-2">1 / 4</span>
           </div>
           <div id="mpPlayerList" class="space-y-1 text-xs text-slate-200"></div>
-          <div class="grid grid-cols-2 gap-2 pt-1">
+
+          <button id="btnMpRoomInvite" class="w-full bg-amber-500/20 hover:bg-amber-500/30 border border-amber-400/40 text-amber-200 font-extrabold py-2 rounded-xl text-xs transition">+ Invite Friends</button>
+          <div id="mpQuickInviteDrawer" class="hidden rounded-xl bg-slate-950/80 border border-white/10 p-2 space-y-1.5">
+            <div class="text-[9px] font-bold uppercase tracking-wider text-slate-400">Tap Invite to send room code</div>
+            <div id="mpQuickInviteList" class="space-y-1 max-h-28 overflow-y-auto"></div>
+          </div>
+
+          <div class="grid grid-cols-2 gap-2 pt-0.5">
             <button id="btnMpStartRace" class="bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black py-2 rounded-xl text-xs transition">Start Online Race</button>
             <button id="btnMpLeave" class="bg-rose-500/20 hover:bg-rose-500/30 border border-rose-400/40 text-rose-200 font-bold py-2 rounded-xl text-xs transition">Leave Room</button>
           </div>
@@ -636,6 +727,186 @@
     </div>
   </div>
 
+  <!-- DEDICATED FULL-SCREEN FREE FIRE-STYLE CUSTOM ROOM SCREEN -->
+  <div id="customRoomScreen" class="fixed inset-0 z-50 bg-slate-950/95 backdrop-blur-md hidden overflow-y-auto p-3 sm:p-5">
+    <div class="max-w-5xl mx-auto min-h-full flex flex-col justify-between gap-3">
+      <!-- Top Tactical Header -->
+      <div class="flex flex-wrap items-center justify-between gap-2 bg-slate-900/90 border border-emerald-400/30 rounded-2xl px-4 py-3 shadow-xl">
+        <div class="flex items-center gap-3">
+          <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-emerald-400 to-sky-500 text-slate-950 font-black text-base flex items-center justify-center shadow-lg">CR</div>
+          <div>
+            <div class="flex items-center gap-2">
+              <span class="text-[10px] font-black uppercase tracking-widest text-emerald-400">Custom Room Lobby</span>
+              <span id="roomRoleBadge" class="px-1.5 py-0.5 rounded bg-amber-500/20 border border-amber-400/40 text-amber-300 text-[9px] font-black uppercase">HOST</span>
+            </div>
+            <div class="flex items-center gap-2 mt-0.5">
+              <span id="roomScreenCode" class="text-lg sm:text-xl font-black tracking-widest text-white">APEX-0000</span>
+              <button id="btnRoomCopyCode" type="button" class="bg-white/10 hover:bg-white/20 text-white font-bold px-2.5 py-1 rounded-lg text-[10px] transition">Copy</button>
+              <button id="btnRoomShareLink" type="button" class="bg-sky-500/25 hover:bg-sky-500/40 border border-sky-400/40 text-sky-200 font-bold px-2.5 py-1 rounded-lg text-[10px] transition">Share</button>
+            </div>
+          </div>
+        </div>
+        <div class="flex items-center gap-2">
+          <span id="roomScreenSlotPill" class="px-3 py-1.5 rounded-xl bg-emerald-500/15 border border-emerald-400/35 text-emerald-300 text-xs font-black">1 / 4 PLAYERS</span>
+          <button id="btnRoomBackToOnline" type="button" class="bg-white/10 hover:bg-white/20 text-slate-200 font-bold px-3 py-1.5 rounded-xl text-xs transition">Friends</button>
+          <button id="btnRoomLeaveScreen" type="button" class="bg-rose-500/25 hover:bg-rose-500/40 border border-rose-400/40 text-rose-200 font-extrabold px-3 py-1.5 rounded-xl text-xs transition">Leave</button>
+        </div>
+      </div>
+
+      <!-- Main Two-Column Esports Lobby Grid -->
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-3 flex-1">
+        <!-- Left: Full 2D Map Preview & Room Settings -->
+        <div class="lg:col-span-5 bg-slate-900/85 border border-white/12 rounded-2xl p-3.5 flex flex-col gap-3">
+          <div class="flex items-center justify-between">
+            <span class="text-[10px] font-black uppercase tracking-widest text-sky-400">Selected Circuit Map</span>
+            <span id="roomMapLengthBadge" class="text-[10px] font-black text-emerald-300">2.4 KM · 1 LAP</span>
+          </div>
+          <canvas id="roomHeroMapCanvas" width="420" height="230" class="w-full h-[180px] sm:h-[210px] rounded-xl bg-slate-950 border border-white/15 block"></canvas>
+          <div>
+            <div class="flex items-center justify-between gap-2">
+              <div id="roomMapTitle" class="text-sm font-black text-white truncate">Dallas Grand Endurance</div>
+              <span id="roomMapLongTag" class="hidden px-2 py-0.5 rounded bg-fuchsia-500/25 border border-fuchsia-400/40 text-fuchsia-200 text-[9px] font-black uppercase shrink-0">LONG RACE</span>
+            </div>
+            <div id="roomMapSub" class="text-[10px] text-slate-400 mt-0.5 truncate">SUNSET HIGHWAY · ENDURANCE MARATHON</div>
+          </div>
+
+          <div id="roomHostControls" class="space-y-2.5 pt-2 border-t border-white/10">
+            <div>
+              <label class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Change Map / Track (Host)</label>
+              <select id="roomTrackSelect" class="mt-1 w-full bg-slate-950 border border-white/15 rounded-xl px-2.5 py-2 text-xs text-white outline-none focus:border-emerald-400"></select>
+            </div>
+            <div>
+              <div class="flex items-center justify-between mb-1">
+                <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Max Players (Host)</span>
+                <span id="roomMaxPlayersLabel" class="text-[10px] font-black text-emerald-300">4 Players</span>
+              </div>
+              <div class="grid grid-cols-5 gap-1">
+                <button type="button" data-rmaxp="2" class="room-maxp-btn py-1.5 rounded-lg text-xs font-black border border-white/15 bg-white/5 text-slate-300 transition">2</button>
+                <button type="button" data-rmaxp="3" class="room-maxp-btn py-1.5 rounded-lg text-xs font-black border border-white/15 bg-white/5 text-slate-300 transition">3</button>
+                <button type="button" data-rmaxp="4" class="room-maxp-btn py-1.5 rounded-lg text-xs font-black border border-emerald-400 bg-emerald-500 text-slate-950 transition">4</button>
+                <button type="button" data-rmaxp="5" class="room-maxp-btn py-1.5 rounded-lg text-xs font-black border border-white/15 bg-white/5 text-slate-300 transition">5</button>
+                <button type="button" data-rmaxp="6" class="room-maxp-btn py-1.5 rounded-lg text-xs font-black border border-white/15 bg-white/5 text-slate-300 transition">6</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Right: Numbered Player Slots (1-6) + Direct Friend Invites -->
+        <div class="lg:col-span-7 flex flex-col gap-3">
+          <div class="bg-slate-900/85 border border-white/12 rounded-2xl p-3.5 flex-1 flex flex-col gap-2.5">
+            <div class="flex items-center justify-between">
+              <span class="text-[10px] font-black uppercase tracking-widest text-emerald-400">Starting Grid Slots</span>
+              <span class="text-[10px] text-slate-400">Tap an OPEN slot to invite friends</span>
+            </div>
+            <div id="roomScreenSlots" class="grid grid-cols-1 sm:grid-cols-2 gap-2"></div>
+
+            <!-- Inline Friend Invite Box inside Custom Room -->
+            <div class="mt-1 pt-2.5 border-t border-white/10 space-y-2">
+              <div class="flex items-center justify-between">
+                <span class="text-[10px] font-black uppercase tracking-widest text-amber-300">Invite Friends (Live Push Notification)</span>
+                <button id="btnRoomRefreshInvites" type="button" class="text-[10px] font-bold text-sky-300 hover:text-sky-200 transition">Refresh</button>
+              </div>
+              <div id="roomScreenInviteList" class="grid grid-cols-1 sm:grid-cols-2 gap-1.5 max-h-36 overflow-y-auto pr-1"></div>
+            </div>
+          </div>
+
+          <!-- Bottom Start Action Bar -->
+          <div class="flex items-center gap-2.5">
+            <button id="btnRoomStartRace" type="button" class="flex-1 bg-gradient-to-r from-emerald-400 to-sky-400 hover:from-emerald-300 hover:to-sky-300 text-slate-950 font-black py-3.5 rounded-2xl text-sm tracking-wider uppercase shadow-xl shadow-emerald-500/20 transition">
+              START CUSTOM RACE
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- RANKED MODE MODAL (TIERS, RP POINTS & GLOBAL LEADERBOARD) -->
+  <div id="rankOverlay" class="fixed inset-0 z-40 flex items-center justify-center p-4 bg-slate-950/80 backdrop-blur-sm hidden">
+    <div class="glass-strong rounded-3xl p-5 sm:p-6 max-w-md w-full shadow-2xl border border-amber-400/35 max-h-[92vh] overflow-y-auto space-y-3.5">
+      <div class="flex items-center justify-between">
+        <div>
+          <div class="text-[10px] font-black uppercase tracking-widest text-amber-400">Competitive Season</div>
+          <h2 class="text-xl font-black italic text-white">RANKED MODE</h2>
+        </div>
+        <button id="btnCloseRank" type="button" class="w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 text-white text-sm font-bold flex items-center justify-center transition">✕</button>
+      </div>
+
+      <!-- Current Rank Emblem & Progress -->
+      <div class="p-4 rounded-2xl bg-gradient-to-br from-slate-900 via-slate-900 to-amber-950/40 border border-amber-400/30 space-y-2.5">
+        <div class="flex items-center justify-between gap-3">
+          <div class="flex items-center gap-3">
+            <div id="rankTierIcon" class="w-12 h-12 rounded-2xl bg-amber-500/20 border border-amber-400/50 flex items-center justify-center text-2xl shadow-inner">🥉</div>
+            <div>
+              <div id="rankTierName" class="text-lg font-black italic text-amber-300 leading-tight">BRONZE I</div>
+              <div id="rankPointsLabel" class="text-xs font-bold text-slate-300">100 RP</div>
+            </div>
+          </div>
+          <div class="text-right">
+            <div id="rankStatsWins" class="text-xs font-black text-emerald-300">0 Wins</div>
+            <div id="rankStatsRaces" class="text-[10px] text-slate-400">0 Races</div>
+          </div>
+        </div>
+        <div>
+          <div class="flex justify-between text-[10px] font-bold text-slate-400 mb-1">
+            <span>Next Tier Progress</span>
+            <span id="rankNextTierText">200 RP to Silver</span>
+          </div>
+          <div class="h-2 rounded-full bg-slate-800 overflow-hidden">
+            <div id="rankProgressBar" class="h-full bg-gradient-to-r from-amber-400 to-orange-500 rounded-full transition-all" style="width: 33%"></div>
+          </div>
+        </div>
+        <div class="grid grid-cols-5 gap-1 pt-1 text-center text-[9.5px] font-black">
+          <div class="bg-emerald-500/15 text-emerald-300 rounded-lg py-1">1st +35</div>
+          <div class="bg-sky-500/15 text-sky-300 rounded-lg py-1">2nd +20</div>
+          <div class="bg-amber-500/15 text-amber-300 rounded-lg py-1">3rd +10</div>
+          <div class="bg-rose-500/15 text-rose-300 rounded-lg py-1">4th -5</div>
+          <div class="bg-rose-500/25 text-rose-200 rounded-lg py-1">5th -12</div>
+        </div>
+      </div>
+
+      <!-- Ranked Format Selector -->
+      <div class="space-y-1.5">
+        <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Select Ranked Format</div>
+        <div class="grid grid-cols-2 gap-2">
+          <button id="btnRankFmtSprint" type="button" class="py-2 px-3 rounded-xl text-xs font-black border border-amber-400 bg-amber-500/20 text-amber-200 transition">⚡ Ranked Sprint</button>
+          <button id="btnRankFmtLong" type="button" class="py-2 px-3 rounded-xl text-xs font-bold border border-white/15 bg-white/5 text-slate-300 transition">🏁 Long Endurance</button>
+        </div>
+      </div>
+
+      <button id="btnStartRankedMatch" type="button" class="w-full bg-gradient-to-r from-amber-400 to-orange-500 hover:from-amber-300 hover:to-orange-400 text-slate-950 font-black py-3 rounded-2xl text-xs tracking-wider uppercase shadow-xl shadow-amber-500/20 transition">
+        START RANKED RACE
+      </button>
+
+      <!-- Global Ranked Leaderboard -->
+      <div class="space-y-1.5 pt-1">
+        <div class="flex items-center justify-between">
+          <span class="text-[10px] font-black uppercase tracking-wider text-slate-400">Top Ranked Drivers</span>
+          <span id="rankLbStatus" class="text-[9.5px] text-emerald-300 font-bold">Live</span>
+        </div>
+        <div id="rankLeaderboardList" class="space-y-1 max-h-40 overflow-y-auto pr-1 text-xs"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- GLOBAL FLOATING INCOMING ROOM INVITE POPUP (VISIBLE ANYWHERE IN GAME) -->
+  <div id="incomingInviteToast" class="fixed top-4 right-4 z-[60] max-w-xs w-[calc(100vw-2rem)] hidden">
+    <div class="rounded-2xl bg-slate-900/95 border-2 border-emerald-400/70 p-3.5 shadow-2xl shadow-emerald-500/25 backdrop-blur-md space-y-2.5">
+      <div class="flex items-start justify-between gap-2">
+        <div class="min-w-0">
+          <div class="text-[10px] font-black uppercase tracking-widest text-emerald-400 animate-pulse">🏁 Incoming Room Invite</div>
+          <div id="toastInviteFrom" class="text-sm font-black text-white truncate mt-0.5">Friend invited you!</div>
+          <div id="toastInviteMeta" class="text-[11px] text-sky-300 font-bold truncate">Room APEX-0000 · Track</div>
+        </div>
+        <button id="btnToastInviteDismiss" type="button" class="text-slate-400 hover:text-white text-xs font-bold px-1">✕</button>
+      </div>
+      <div class="grid grid-cols-2 gap-2">
+        <button id="btnToastInviteJoin" type="button" class="bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black py-2 rounded-xl text-xs transition">JOIN ROOM</button>
+        <button id="btnToastInviteDecline" type="button" class="bg-white/10 hover:bg-rose-500/30 text-slate-200 font-bold py-2 rounded-xl text-xs transition">Decline</button>
+      </div>
+    </div>
+  </div>
+
   <!-- Race Finish Modal with Level Progression & Star Rating -->
   <div id="finishOverlay" class="fixed inset-0 z-30 flex items-center justify-center p-4 bg-slate-950/65 backdrop-blur-sm hidden">
     <div class="glass-strong rounded-3xl p-6 sm:p-7 max-w-sm w-full text-center shadow-2xl border border-white/15">
@@ -643,6 +914,10 @@
       <div id="finishPos" class="text-4xl sm:text-5xl font-black italic text-white mt-1">1ST PLACE</div>
       <div id="finishStars" class="text-2xl tracking-widest text-amber-400 mt-1">★★★</div>
       <div id="finishGoalNote" class="text-[11px] text-slate-300 mt-1">Target: Top 3 — Next level unlocked!</div>
+      <div id="finishRankBox" class="hidden mt-2.5 px-3 py-2 rounded-xl bg-amber-500/15 border border-amber-400/40 text-center">
+        <div id="finishRankDelta" class="text-sm font-black text-amber-300">+35 RP</div>
+        <div id="finishRankTierNow" class="text-[10px] font-bold text-slate-200">BRONZE · 135 RP</div>
+      </div>
       <div class="grid grid-cols-2 gap-3 mt-4">
         <div class="bg-white/5 rounded-xl p-3 border border-white/10">
           <div class="text-[10px] uppercase text-slate-400 font-bold">Total Time</div>
@@ -964,6 +1239,26 @@
           id: 24, name: 'Dallas Grand Sovereign', subtitle: 'ULTIMATE FINALE · ALL BIOMES + 4X BOOST', env: 'desert_mirage', biome: 'stadium_gp', groundTheme: 'botanical', trackWidth: 22.0, handling: 'hyper', laps: 3, targetRank: 1, aiMult: 1.36, diff: 'Sovereign',
           accent: '#facc15', barrierHex: 0xfacc15, wetness: 0.42, foliageHex: '#b45309', rain: false, tunnelRange: [0.48, 0.58], construction: false, stadium: true, gardenRich: true, neonArches: true, skybridges: true, billboards: true, boostTs: [0.12, 0.34, 0.66, 0.88],
           points: [[0, 95], [0, -220], [-135, -345], [45, -460], [265, -415], [430, -270], [315, -110], [450, 55], [385, 255], [225, 375], [65, 285], [-65, 235], [-125, 105]]
+        },
+        {
+          id: 25, name: 'Dallas Grand Endurance', subtitle: 'LONG RACE · 3 LAPS · SUNSET HIGHWAY MARATHON', env: 'sunset', biome: 'highway_express', groundTheme: 'downtown_plaza', trackWidth: 24.0, handling: 'hyper', laps: 3, targetRank: 2, aiMult: 1.08, diff: 'Endurance', isLong: true,
+          accent: '#f97316', barrierHex: 0xf97316, wetness: 0.25, foliageHex: '#b45309', rain: false, tunnelRange: [0.22, 0.30], construction: false, stadium: true, gardenRich: false, neonArches: false, skybridges: true, billboards: true, boostTs: [0.10, 0.26, 0.44, 0.60, 0.76, 0.90],
+          points: [[0, 120], [0, -280], [-140, -480], [-360, -520], [-520, -340], [-440, -110], [-240, -10], [-380, 180], [-280, 420], [-20, 490], [240, 440], [460, 320], [560, 110], [420, -70], [540, -280], [380, -490], [160, -440], [120, -180], [220, 40], [130, 220]]
+        },
+        {
+          id: 26, name: 'Texas Midnight Marathon', subtitle: 'LONG RACE · 4 LAPS · NEON SKYLINE GRAND PRIX', env: 'night', biome: 'stadium_gp', groundTheme: 'neon_grid', trackWidth: 23.0, handling: 'grip', laps: 4, targetRank: 1, aiMult: 1.16, diff: 'Endurance+', isLong: true,
+          accent: '#38bdf8', barrierHex: 0x38bdf8, wetness: 0.65, foliageHex: '#0f766e', rain: false, tunnelRange: [0.46, 0.54], construction: false, stadium: true, gardenRich: false, neonArches: true, skybridges: true, billboards: true, boostTs: [0.12, 0.28, 0.42, 0.62, 0.78, 0.91],
+          points: [[0, 140], [0, -310], [180, -520], [440, -540], [620, -360], [560, -120], [340, -40], [520, 160], [480, 410], [240, 540], [-40, 520], [-280, 460], [-500, 310], [-560, 80], [-380, -80], [-540, -280], [-420, -500], [-180, -460], [-140, -200], [-220, 60], [-130, 220]]
+        },
+        {
+          id: 27, name: 'Trinity Botanical Grand Tour', subtitle: 'LONG RACE · 3 LAPS · PARKWAY ENDURANCE', env: 'morning', biome: 'garden_park', groundTheme: 'botanical', trackWidth: 24.5, handling: 'grip', laps: 3, targetRank: 2, aiMult: 1.12, diff: 'Endurance', isLong: true,
+          accent: '#10b981', barrierHex: 0x10b981, wetness: 0.14, foliageHex: '#15803d', rain: false, tunnelRange: null, construction: false, stadium: false, gardenRich: true, neonArches: false, skybridges: false, billboards: true, boostTs: [0.11, 0.27, 0.45, 0.63, 0.79, 0.92],
+          points: [[0, 130], [0, -290], [-170, -490], [40, -600], [310, -550], [540, -390], [610, -140], [450, 50], [570, 270], [410, 490], [150, 540], [-110, 460], [-350, 510], [-530, 340], [-490, 90], [-310, -30], [-420, -240], [-260, -360], [-120, -160], [-160, 160]]
+        },
+        {
+          id: 28, name: 'Monsoon Super Circuit', subtitle: 'LONG RACE · 4 LAPS · RAIN STORM MARATHON', env: 'emerald_night', biome: 'stadium_gp', groundTheme: 'neon_grid', trackWidth: 22.5, handling: 'drift', laps: 4, targetRank: 1, aiMult: 1.24, diff: 'Master GP', isLong: true,
+          accent: '#22d3ee', barrierHex: 0x22d3ee, wetness: 1.0, foliageHex: '#134e4a', rain: true, tunnelRange: [0.35, 0.43], construction: false, stadium: true, gardenRich: false, neonArches: true, skybridges: true, billboards: true, boostTs: [0.09, 0.22, 0.34, 0.50, 0.64, 0.78, 0.91],
+          points: [[0, 150], [0, -320], [-200, -520], [-460, -540], [-640, -340], [-580, -90], [-380, 40], [-560, 260], [-420, 510], [-140, 580], [140, 500], [380, 560], [600, 380], [640, 120], [460, -60], [620, -280], [480, -530], [220, -560], [110, -330], [220, -90], [140, 210]]
         }
       ];
 
@@ -7881,6 +8176,27 @@
           const hasNext = passed && state.currentLevelIndex < LEVELS.length - 1;
           nextBtn.style.display = hasNext ? 'block' : 'none';
         }
+        const rankBox = document.getElementById('finishRankBox');
+        if (state.isRankedRace && typeof applyRankedRaceResult === 'function') {
+          const rRes = applyRankedRaceResult(rank);
+          if (rankBox) {
+            rankBox.classList.remove('hidden');
+            const dEl = document.getElementById('finishRankDelta');
+            const tEl = document.getElementById('finishRankTierNow');
+            if (dEl) {
+              dEl.textContent = `${rRes.delta >= 0 ? '+' : ''}${rRes.delta} RP${rRes.promoted ? ' · RANK UP!' : ''}`;
+              dEl.className = 'text-sm font-black ' + (rRes.delta >= 0 ? 'text-emerald-300' : 'text-rose-300');
+            }
+            if (tEl) tEl.textContent = `${rRes.tier.icon} ${rRes.tier.name} · ${rRes.rp} RP`;
+          }
+          if (tagEl) {
+            tagEl.textContent = `RANKED MATCH · ${rank === 1 ? 'VICTORY!' : 'FINISHED'}`;
+            tagEl.className = 'text-xs font-extrabold uppercase tracking-widest text-amber-400';
+          }
+          state.isRankedRace = false;
+        } else if (rankBox) {
+          rankBox.classList.add('hidden');
+        }
         document.getElementById('finishTime').textContent = formatTime(state.raceTime);
         document.getElementById('finishBest').textContent = formatTime(isFinite(state.bestLap) ? state.bestLap : state.raceTime / state.totalLaps);
         document.getElementById('finishOverlay').classList.remove('hidden');
@@ -7958,20 +8274,29 @@
         state.mode = 'menu';
         renderLevelList();
       });
-      document.getElementById('btnUnlockAllLevels').addEventListener('click', () => {
-        state.unlockedLevel = LEVELS.length;
-        saveCareerProgress();
-        renderLevelList();
-        updateCarLockUI();
-      });
       document.getElementById('btnReset').addEventListener('click', () => {
         document.getElementById('pauseOverlay').classList.add('hidden');
         startCountdown();
       });
+      function exitShowcaseToMenu() {
+        state.mode = 'menu';
+        state.camIndex = 0;
+        document.getElementById('studioPanel').classList.add('hidden');
+        document.getElementById('btnShowcaseBack').classList.add('hidden');
+        document.getElementById('btnStudioBackMenu').classList.add('hidden');
+        document.getElementById('startOverlay').classList.remove('hidden');
+        document.getElementById('camLabel').textContent = CAMERA_MODES[0];
+        document.getElementById('btnOrbitToggle').textContent = 'Off';
+      }
+      document.getElementById('btnShowcaseBack').addEventListener('click', exitShowcaseToMenu);
+      document.getElementById('btnStudioBackMenu').addEventListener('click', exitShowcaseToMenu);
+
       document.getElementById('btnStartShowcase').addEventListener('click', () => {
         initAudio();
         document.getElementById('startOverlay').classList.add('hidden');
         document.getElementById('studioPanel').classList.remove('hidden');
+        document.getElementById('btnShowcaseBack').classList.remove('hidden');
+        document.getElementById('btnStudioBackMenu').classList.remove('hidden');
         state.mode = 'showcase'; state.camIndex = 3;
         document.getElementById('camLabel').textContent = 'Orbit';
         document.getElementById('btnOrbitToggle').textContent = 'On';
@@ -7980,7 +8305,7 @@
         state.camIndex = (state.camIndex + 1) % CAMERA_MODES.length;
         const name = CAMERA_MODES[state.camIndex];
         document.getElementById('camLabel').textContent = name;
-        if (name !== 'Orbit' && state.mode === 'showcase') startCountdown();
+        if (name !== 'Orbit' && state.mode === 'showcase') { document.getElementById('btnShowcaseBack').classList.add('hidden'); document.getElementById('btnStudioBackMenu').classList.add('hidden'); startCountdown(); }
         document.getElementById('btnOrbitToggle').textContent = name === 'Orbit' ? 'On' : 'Off';
       });
       document.getElementById('btnStudio').addEventListener('click', () => document.getElementById('studioPanel').classList.toggle('hidden'));
@@ -8468,7 +8793,7 @@
       const mp = {
         app: null, auth: null, db: null,
         uid: null, user: null, friendCode: null,
-        roomCode: null, isHost: false,
+        roomCode: null, isHost: false, maxPlayers: 4,
         connected: false, syncTimer: 0,
         playersRef: null, roomRef: null,
         presenceRef: null, friendsRef: null, reqsRef: null, invitesRef: null,
@@ -8528,6 +8853,401 @@
         }
       }
 
+      // =========================================================================
+      // 11B. CUSTOM GAME NAME, RANKED SYSTEM & LIVE MAP RENDERER
+      // =========================================================================
+      const RANK_TIERS = [
+        { name: 'BRONZE', min: 0, icon: '🥉', color: '#f59e0b' },
+        { name: 'SILVER', min: 300, icon: '🥈', color: '#cbd5e1' },
+        { name: 'GOLD', min: 600, icon: '🥇', color: '#facc15' },
+        { name: 'PLATINUM', min: 1000, icon: '💠', color: '#38bdf8' },
+        { name: 'DIAMOND', min: 1500, icon: '💎', color: '#818cf8' },
+        { name: 'HEROIC', min: 2100, icon: '🔥', color: '#fb7185' },
+        { name: 'APEX MASTER', min: 2800, icon: '👑', color: '#c084fc' }
+      ];
+
+      const rankState = { rp: 100, wins: 0, races: 0, format: 'sprint' };
+      let activeToastInviteId = null;
+      const dismissedInviteIds = {};
+
+      function loadRankState() {
+        try {
+          const raw = localStorage.getItem('apex_carbon_rank_v1');
+          if (raw) {
+            const d = JSON.parse(raw);
+            if (typeof d.rp === 'number') rankState.rp = Math.max(0, Math.round(d.rp));
+            if (typeof d.wins === 'number') rankState.wins = Math.max(0, d.wins);
+            if (typeof d.races === 'number') rankState.races = Math.max(0, d.races);
+          }
+        } catch (e) {}
+      }
+
+      function saveRankState() {
+        try {
+          localStorage.setItem('apex_carbon_rank_v1', JSON.stringify({
+            rp: rankState.rp, wins: rankState.wins, races: rankState.races
+          }));
+        } catch (e) {}
+      }
+
+      function getRankTier(rp) {
+        let cur = RANK_TIERS[0], next = RANK_TIERS[1];
+        for (let i = 0; i < RANK_TIERS.length; i++) {
+          if (rp >= RANK_TIERS[i].min) {
+            cur = RANK_TIERS[i];
+            next = RANK_TIERS[i + 1] || null;
+          }
+        }
+        return { cur, next };
+      }
+
+      function getSavedCustomName() {
+        try { return (localStorage.getItem('apex_carbon_player_name') || '').trim(); } catch (e) { return ''; }
+      }
+
+      function getCurrentPlayerName() {
+        const saved = getSavedCustomName();
+        if (saved) return saved.slice(0, 16);
+        const inp = document.getElementById('mpNameInput');
+        if (inp && inp.value.trim() && inp.value.trim() !== 'Driver') return inp.value.trim().slice(0, 16);
+        const u = mp.user;
+        if (u && !u.isAnonymous && u.displayName) return u.displayName.slice(0, 16);
+        return 'Driver';
+      }
+
+      function savePlayerDisplayName(rawName) {
+        const clean = String(rawName || '').trim().slice(0, 16) || 'Driver';
+        try { localStorage.setItem('apex_carbon_player_name', clean); } catch (e) {}
+        const mpIn = document.getElementById('mpNameInput');
+        if (mpIn) mpIn.value = clean;
+        const hmIn = document.getElementById('homeNameInput');
+        if (hmIn) hmIn.value = clean;
+        updateAuthUI();
+        syncRankToFirebase();
+        if (mp.db && mp.uid) {
+          mp.db.ref('users/' + mp.uid + '/profile/name').set(clean);
+          if (mp.friendCode) mp.db.ref('friendCodes/' + mp.friendCode + '/name').set(clean);
+          if (mp.playersRef) mp.playersRef.child(mp.uid).update({ name: clean });
+          updatePresence(mp.roomCode);
+        }
+        return clean;
+      }
+
+      function syncRankToFirebase() {
+        if (!mp.db || !mp.uid) return;
+        const nm = getCurrentPlayerName();
+        const { cur } = getRankTier(rankState.rp);
+        mp.db.ref('users/' + mp.uid + '/profile').update({
+          name: nm,
+          rankPoints: rankState.rp,
+          rankTier: cur.name,
+          rankWins: rankState.wins,
+          rankRaces: rankState.races,
+          updatedAt: Date.now()
+        });
+        mp.db.ref('leaderboard/' + mp.uid).set({
+          name: nm,
+          code: mp.friendCode || '',
+          rp: rankState.rp,
+          tier: cur.name,
+          wins: rankState.wins,
+          updatedAt: Date.now()
+        }).catch(() => {});
+      }
+
+      function updateRankUI() {
+        const { cur, next } = getRankTier(rankState.rp);
+        const homeBadge = document.getElementById('homeRankBadge');
+        if (homeBadge) homeBadge.textContent = `${cur.icon} ${cur.name} · ${rankState.rp} RP`;
+        const mpBadge = document.getElementById('mpRankBadge');
+        if (mpBadge) mpBadge.textContent = `${cur.icon} ${cur.name} · ${rankState.rp} RP`;
+
+        const ic = document.getElementById('rankTierIcon');
+        const tn = document.getElementById('rankTierName');
+        const rpL = document.getElementById('rankPointsLabel');
+        const wL = document.getElementById('rankStatsWins');
+        const rL = document.getElementById('rankStatsRaces');
+        const nt = document.getElementById('rankNextTierText');
+        const pb = document.getElementById('rankProgressBar');
+        if (ic) ic.textContent = cur.icon;
+        if (tn) tn.textContent = cur.name;
+        if (rpL) rpL.textContent = `${rankState.rp} RP`;
+        if (wL) wL.textContent = `${rankState.wins} Win${rankState.wins === 1 ? '' : 's'}`;
+        if (rL) rL.textContent = `${rankState.races} Race${rankState.races === 1 ? '' : 's'}`;
+        if (next) {
+          const span = Math.max(1, next.min - cur.min);
+          const pct = Math.max(4, Math.min(100, Math.round(((rankState.rp - cur.min) / span) * 100)));
+          if (nt) nt.textContent = `${Math.max(0, next.min - rankState.rp)} RP to ${next.name}`;
+          if (pb) pb.style.width = `${pct}%`;
+        } else {
+          if (nt) nt.textContent = 'MAX RANK ACHIEVED!';
+          if (pb) pb.style.width = '100%';
+        }
+      }
+
+      function applyRankedRaceResult(rankPos) {
+        const before = getRankTier(rankState.rp).cur.name;
+        const deltaMap = { 1: 35, 2: 20, 3: 10, 4: -5 };
+        const delta = rankPos in deltaMap ? deltaMap[rankPos] : -12;
+        rankState.rp = Math.max(0, rankState.rp + delta);
+        rankState.races += 1;
+        if (rankPos === 1) rankState.wins += 1;
+        saveRankState();
+        updateRankUI();
+        syncRankToFirebase();
+        const afterTier = getRankTier(rankState.rp).cur;
+        return { delta, rp: rankState.rp, tier: afterTier, promoted: afterTier.name !== before && delta > 0 };
+      }
+
+      function renderRankLeaderboard() {
+        const box = document.getElementById('rankLeaderboardList');
+        const st = document.getElementById('rankLbStatus');
+        if (!box) return;
+        const renderRows = (rows) => {
+          box.innerHTML = '';
+          rows.slice(0, 10).forEach((r, idx) => {
+            const t = getRankTier(r.rp || 0).cur;
+            const isMe = mp.uid && r.uid === mp.uid;
+            const div = document.createElement('div');
+            div.className = 'flex items-center justify-between px-3 py-2 rounded-xl border ' +
+              (isMe ? 'bg-amber-500/15 border-amber-400/45' : 'bg-white/5 border-white/10');
+            div.innerHTML = `<div class="flex items-center gap-2 min-w-0">` +
+              `<span class="text-[11px] font-black ${idx < 3 ? 'text-amber-300' : 'text-slate-400'} w-5">#${idx + 1}</span>` +
+              `<span class="text-sm">${t.icon}</span>` +
+              `<div class="min-w-0"><div class="text-xs font-extrabold text-white truncate">${safeHtml(r.name || 'Driver')}${isMe ? ' (You)' : ''}</div><div class="text-[9.5px] text-slate-400">${safeHtml(t.name)} · ${r.wins || 0}W</div></div>` +
+              `</div><span class="text-xs font-black text-amber-300 shrink-0">${r.rp || 0} RP</span>`;
+            box.appendChild(div);
+          });
+        };
+        const localSelf = [{ uid: mp.uid || 'me', name: getCurrentPlayerName(), rp: rankState.rp, wins: rankState.wins }];
+        if (!mp.db) {
+          if (st) st.textContent = 'Local';
+          renderRows(localSelf);
+          return;
+        }
+        mp.db.ref('leaderboard').orderByChild('rp').limitToLast(12).once('value').then(snap => {
+          const val = snap.val() || {};
+          const arr = Object.entries(val).map(([uid, v]) => ({ uid, ...(v || {}) }));
+          if (!arr.some(x => x.uid === mp.uid)) arr.push(localSelf[0]);
+          arr.sort((a, b) => (b.rp || 0) - (a.rp || 0));
+          if (st) st.textContent = 'Live Global';
+          renderRows(arr);
+        }).catch(() => {
+          if (st) st.textContent = 'Local';
+          renderRows(localSelf);
+        });
+      }
+
+      loadRankState();
+
+      function computeTrackLengthMeters(lv) {
+        if (!lv || !lv.points || lv.points.length < 3) return 1800;
+        let total = 0;
+        const pts = lv.points;
+        for (let i = 0; i < pts.length; i++) {
+          const a = pts[i], b = pts[(i + 1) % pts.length];
+          total += Math.hypot(b[0] - a[0], b[1] - a[1]);
+        }
+        return Math.round(total);
+      }
+
+      // Rich 2D Satellite / Tactical Map Renderer (terrain + water/trees/buildings + smooth asphalt + kerbs + start/boosts)
+      function renderTrackMapCanvas(cv, lv) {
+        if (!cv || !lv || !lv.points || !lv.points.length) return;
+        const ctx = cv.getContext('2d');
+        const w = cv.width, h = cv.height;
+        ctx.clearRect(0, 0, w, h);
+
+        // Biome-matched terrain palette
+        const gt = lv.groundTheme || 'downtown_plaza';
+        const isNight = lv.env === 'night' || lv.env === 'emerald_night' || lv.env === 'cyber_violet';
+        const palette = {
+          botanical: { bg1: '#143b28', bg2: '#0d291c', water: '#1e6b8a', block: '#1f5136', tree: '#22c55e', grid: 'rgba(134,239,172,0.08)' },
+          sakura_park: { bg1: '#2d243b', bg2: '#1e192c', water: '#2b5f85', block: '#432d52', tree: '#f472b6', grid: 'rgba(244,114,182,0.08)' },
+          autumn_park: { bg1: '#3b2514', bg2: '#26170d', water: '#1d5672', block: '#54331a', tree: '#fb923c', grid: 'rgba(251,146,60,0.08)' },
+          downtown_plaza: { bg1: '#1e293b', bg2: '#0f172a', water: '#1d4f73', block: '#334155', tree: '#4ade80', grid: 'rgba(148,163,184,0.10)' },
+          neon_grid: { bg1: '#0b1120', bg2: '#060a14', water: '#0f3654', block: '#1e293b', tree: '#14b8a6', grid: 'rgba(56,189,248,0.12)' }
+        }[gt] || { bg1: '#162033', bg2: '#0b1120', water: '#1d4f73', block: '#334155', tree: '#22c55e', grid: 'rgba(148,163,184,0.09)' };
+
+        const bgGrad = ctx.createLinearGradient(0, 0, w, h);
+        bgGrad.addColorStop(0, palette.bg1);
+        bgGrad.addColorStop(1, palette.bg2);
+        ctx.fillStyle = bgGrad;
+        ctx.fillRect(0, 0, w, h);
+
+        // Tactical map coordinate grid
+        ctx.strokeStyle = palette.grid;
+        ctx.lineWidth = 1;
+        const step = Math.max(18, Math.round(w / 14));
+        for (let gx = step; gx < w; gx += step) {
+          ctx.beginPath(); ctx.moveTo(gx, 0); ctx.lineTo(gx, h); ctx.stroke();
+        }
+        for (let gy = step; gy < h; gy += step) {
+          ctx.beginPath(); ctx.moveTo(0, gy); ctx.lineTo(w, gy); ctx.stroke();
+        }
+
+        // Compute bounds + Catmull-Rom smooth loop points
+        const raw = lv.points;
+        const smooth = [];
+        const n = raw.length;
+        const sub = 6;
+        for (let i = 0; i < n; i++) {
+          const p0 = raw[(i - 1 + n) % n], p1 = raw[i], p2 = raw[(i + 1) % n], p3 = raw[(i + 2) % n];
+          for (let s = 0; s < sub; s++) {
+            const t = s / sub, t2 = t * t, t3 = t2 * t;
+            const x = 0.5 * ((2 * p1[0]) + (-p0[0] + p2[0]) * t + (2 * p0[0] - 5 * p1[0] + 4 * p2[0] - p3[0]) * t2 + (-p0[0] + 3 * p1[0] - 3 * p2[0] + p3[0]) * t3);
+            const z = 0.5 * ((2 * p1[1]) + (-p0[1] + p2[1]) * t + (2 * p0[1] - 5 * p1[1] + 4 * p2[1] - p3[1]) * t2 + (-p0[1] + 3 * p1[1] - 3 * p2[1] + p3[1]) * t3);
+            smooth.push([x, z]);
+          }
+        }
+
+        let minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity;
+        smooth.forEach(([x, z]) => {
+          if (x < minX) minX = x; if (x > maxX) maxX = x;
+          if (z < minZ) minZ = z; if (z > maxZ) maxZ = z;
+        });
+        const spanX = Math.max(1, maxX - minX);
+        const spanZ = Math.max(1, maxZ - minZ);
+        const padX = Math.round(w * 0.11), padY = Math.round(h * 0.14);
+        const scale = Math.min((w - padX * 2) / spanX, (h - padY * 2) / spanZ);
+        const offX = (w - spanX * scale) * 0.5;
+        const offY = (h - spanZ * scale) * 0.5;
+        const toXY = ([x, z]) => [offX + (x - minX) * scale, offY + (z - minZ) * scale];
+
+        // Seeded pseudo-random helper per level for deterministic map features
+        let seed = (lv.id * 9301 + 49297) % 233280;
+        const rnd = () => { seed = (seed * 9301 + 49297) % 233280; return seed / 233280; };
+
+        // River / Pond feature on map
+        ctx.save();
+        ctx.fillStyle = palette.water;
+        ctx.globalAlpha = 0.45;
+        ctx.beginPath();
+        const wx = w * (0.18 + rnd() * 0.64), wy = h * (0.22 + rnd() * 0.56);
+        ctx.ellipse(wx, wy, w * 0.16, h * 0.13, rnd() * Math.PI, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+
+        // City skyscraper blocks / stadium pads / park trees placed away from road
+        const screenPts = smooth.map(toXY);
+        const distToRoad = (px, py) => {
+          let best = Infinity;
+          for (let i = 0; i < screenPts.length; i += 2) {
+            const d = Math.hypot(screenPts[i][0] - px, screenPts[i][1] - py);
+            if (d < best) best = d;
+          }
+          return best;
+        };
+
+        const isPark = lv.biome === 'garden_park' || lv.gardenRich;
+        const featureCount = Math.round((w * h) / 720);
+        for (let i = 0; i < featureCount; i++) {
+          const fx = 8 + rnd() * (w - 16);
+          const fy = 8 + rnd() * (h - 16);
+          if (distToRoad(fx, fy) < (w > 260 ? 15 : 11)) continue;
+          if (isPark && rnd() < 0.72) {
+            const r = 3 + rnd() * 5;
+            ctx.fillStyle = 'rgba(0,0,0,0.28)';
+            ctx.beginPath(); ctx.arc(fx + 1.5, fy + 1.5, r, 0, Math.PI * 2); ctx.fill();
+            ctx.fillStyle = palette.tree;
+            ctx.globalAlpha = 0.68;
+            ctx.beginPath(); ctx.arc(fx, fy, r, 0, Math.PI * 2); ctx.fill();
+            ctx.globalAlpha = 1;
+          } else {
+            const bw = 6 + rnd() * 14, bh = 5 + rnd() * 11;
+            ctx.fillStyle = 'rgba(0,0,0,0.38)';
+            ctx.fillRect(fx + 2, fy + 2, bw, bh);
+            ctx.fillStyle = palette.block;
+            ctx.fillRect(fx, fy, bw, bh);
+            ctx.strokeStyle = isNight ? (lv.accent || '#38bdf8') : 'rgba(255,255,255,0.16)';
+            ctx.globalAlpha = isNight ? 0.42 : 0.3;
+            ctx.lineWidth = 0.8;
+            ctx.strokeRect(fx, fy, bw, bh);
+            ctx.globalAlpha = 1;
+          }
+        }
+
+        // Stadium bowl indicator if stadium track
+        if (lv.stadium) {
+          const [stx, sty] = screenPts[Math.floor(screenPts.length * 0.55)];
+          ctx.save();
+          ctx.strokeStyle = lv.accent || '#c084fc';
+          ctx.globalAlpha = 0.35;
+          ctx.lineWidth = 3;
+          ctx.beginPath();
+          ctx.ellipse(stx, sty, 22, 14, 0.3, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.restore();
+        }
+
+        const tracePath = () => {
+          ctx.beginPath();
+          screenPts.forEach(([px, py], i) => {
+            if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+          });
+          ctx.closePath();
+        };
+
+        // Road shadow + outer accent kerb + dark asphalt + dashed racing centerline
+        const roadW = w > 280 ? 11 : 8;
+        ctx.lineJoin = 'round';
+        ctx.lineCap = 'round';
+        tracePath();
+        ctx.strokeStyle = 'rgba(0,0,0,0.55)';
+        ctx.lineWidth = roadW + 4;
+        ctx.stroke();
+
+        tracePath();
+        ctx.strokeStyle = lv.accent || '#38bdf8';
+        ctx.lineWidth = roadW + 1.8;
+        ctx.stroke();
+
+        tracePath();
+        ctx.strokeStyle = '#1e293b';
+        ctx.lineWidth = roadW - 1.5;
+        ctx.stroke();
+
+        tracePath();
+        ctx.save();
+        ctx.setLineDash([4, 5]);
+        ctx.strokeStyle = 'rgba(255,255,255,0.65)';
+        ctx.lineWidth = 1.2;
+        ctx.stroke();
+        ctx.restore();
+
+        // Boost pad markers along the map
+        if (Array.isArray(lv.boostTs)) {
+          lv.boostTs.forEach(bt => {
+            const idx = Math.floor(((bt % 1 + 1) % 1) * screenPts.length);
+            const [bx, by] = screenPts[idx];
+            ctx.fillStyle = '#38bdf8';
+            ctx.beginPath(); ctx.arc(bx, by, 2.6, 0, Math.PI * 2); ctx.fill();
+          });
+        }
+
+        // Start / Finish Checkered Marker
+        const [sx, sy] = screenPts[0];
+        ctx.fillStyle = '#facc15';
+        ctx.beginPath(); ctx.arc(sx, sy, 5, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#0f172a';
+        ctx.beginPath(); ctx.arc(sx, sy, 2.2, 0, Math.PI * 2); ctx.fill();
+
+        // Map HUD Overlay: Compass N + Biome Tag
+        ctx.fillStyle = 'rgba(15,23,42,0.78)';
+        ctx.fillRect(6, 6, 56, 16);
+        ctx.fillStyle = '#e2e8f0';
+        ctx.font = 'bold 9px Inter, sans-serif';
+        ctx.fillText((lv.biome || 'CIRCUIT').replace(/_/g, ' ').toUpperCase().slice(0, 9), 10, 17);
+
+        ctx.fillStyle = 'rgba(15,23,42,0.78)';
+        ctx.beginPath(); ctx.arc(w - 16, 16, 9, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#38bdf8';
+        ctx.font = '900 9px Inter, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText('N', w - 16, 19);
+        ctx.textAlign = 'left';
+      }
+
       function updateAuthUI() {
         const u = mp.user;
         const isGoogle = !!(u && !u.isAnonymous && u.providerData && u.providerData.length);
@@ -8539,11 +9259,14 @@
         const outBtn = document.getElementById('btnGoogleSignOut');
         const nameInput = document.getElementById('mpNameInput');
         const codeLbl = document.getElementById('myFriendCodeLabel');
+        const homeName = document.getElementById('homePlayerName');
+        const homeCode = document.getElementById('homeFriendCode');
 
-        const displayName = isGoogle ? (u.displayName || 'Google Racer') : ((nameInput && nameInput.value.trim()) || 'Guest Driver');
+        const displayName = getCurrentPlayerName();
         if (nameEl) nameEl.textContent = displayName;
+        if (homeName) homeName.textContent = displayName;
         if (badgeEl) badgeEl.textContent = isGoogle ? (u.email || 'Google Signed In') : 'Guest Mode (Tap Google Login to sync)';
-        if (isGoogle && nameInput) nameInput.value = displayName.slice(0, 16);
+        if (nameInput && document.activeElement !== nameInput) nameInput.value = displayName;
 
         if (isGoogle && u.photoURL && imgEl && fbEl) {
           imgEl.src = u.photoURL;
@@ -8557,22 +9280,26 @@
         if (inBtn) inBtn.classList.toggle('hidden', isGoogle);
         if (outBtn) outBtn.classList.toggle('hidden', !isGoogle);
         if (codeLbl && mp.friendCode) codeLbl.textContent = mp.friendCode;
+        if (homeCode && mp.friendCode) homeCode.textContent = mp.friendCode;
+        updateRankUI();
       }
 
       function updatePresence(roomCode) {
         if (!mp.db || !mp.uid) return;
-        const pName = (document.getElementById('mpNameInput') && document.getElementById('mpNameInput').value.trim()) || 'Driver';
+        const pName = getCurrentPlayerName();
         mp.presenceRef = mp.db.ref('presence/' + mp.uid);
         mp.presenceRef.set({
           online: true,
-          name: pName.slice(0, 16),
+          name: pName,
           roomCode: roomCode || null,
+          rankTier: getRankTier(rankState.rp).cur.name,
           updatedAt: Date.now()
         });
         mp.presenceRef.onDisconnect().set({
           online: false,
-          name: pName.slice(0, 16),
+          name: pName,
           roomCode: null,
+          rankTier: getRankTier(rankState.rp).cur.name,
           updatedAt: Date.now()
         });
       }
@@ -8580,38 +9307,102 @@
       function updateFriendsNotifBadge() {
         const count = Object.keys(mp.pendingReqs).length + Object.keys(mp.pendingInvites).length;
         const badge = document.getElementById('friendsNotifBadge');
-        if (!badge) return;
-        badge.textContent = String(count);
-        badge.classList.toggle('hidden', count === 0);
+        if (badge) {
+          badge.textContent = String(count);
+          badge.classList.toggle('hidden', count === 0);
+        }
+        const homeBadge = document.getElementById('homeOnlineNotifBadge');
+        if (homeBadge) {
+          homeBadge.textContent = String(count);
+          homeBadge.classList.toggle('hidden', count === 0);
+        }
+      }
+
+      function showIncomingInviteToast(invId, inv) {
+        const toast = document.getElementById('incomingInviteToast');
+        if (!toast || !inv || !inv.roomCode) return;
+        if (dismissedInviteIds[invId] === inv.sentAt) return;
+        if (mp.roomCode && mp.roomCode === inv.roomCode) return;
+        const ageMs = Date.now() - (inv.sentAt || 0);
+        if (inv.sentAt && ageMs > 15 * 60 * 1000) return;
+
+        activeToastInviteId = invId;
+        const fromEl = document.getElementById('toastInviteFrom');
+        const metaEl = document.getElementById('toastInviteMeta');
+        if (fromEl) fromEl.textContent = `${inv.fromName || 'Friend'} invited you to race!`;
+        if (metaEl) {
+          const trTxt = inv.trackName ? ` · ${inv.trackName}` : '';
+          metaEl.textContent = `Room ${inv.roomCode}${trTxt}`;
+        }
+        toast.classList.remove('hidden');
+        try { playBeep(880, 0.14); } catch (e) {}
+      }
+
+      function hideIncomingInviteToast() {
+        const toast = document.getElementById('incomingInviteToast');
+        if (toast) toast.classList.add('hidden');
+        activeToastInviteId = null;
+      }
+
+      function sendInviteToFriend(fUid) {
+        if (!mp.db || !mp.uid) return false;
+        let targetRoom = mp.roomCode;
+        if (!targetRoom) {
+          targetRoom = 'APEX-' + Math.floor(1000 + Math.random() * 9000);
+          joinMpRoom(targetRoom, true);
+        }
+        const lv = LEVELS[state.currentLevelIndex] || LEVELS[0];
+        const myName = getCurrentPlayerName();
+        mp.db.ref('users/' + fUid + '/invites/' + mp.uid).set({
+          fromUid: mp.uid,
+          fromName: myName,
+          roomCode: targetRoom,
+          trackIdx: state.currentLevelIndex,
+          trackName: lv ? lv.name : 'Circuit',
+          laps: lv ? lv.laps : 2,
+          maxPlayers: mp.maxPlayers || 4,
+          sentAt: Date.now()
+        });
+        setMpStatus('bg-emerald-400', `Invite sent for room ${targetRoom}!`);
+        return true;
       }
 
       function renderInvitesList() {
         const sec = document.getElementById('mpInvitesSection');
         const list = document.getElementById('mpInvitesList');
-        if (!sec || !list) return;
         const entries = Object.entries(mp.pendingInvites);
-        sec.classList.toggle('hidden', entries.length === 0);
-        list.innerHTML = '';
-        entries.forEach(([invId, inv]) => {
-          const row = document.createElement('div');
-          row.className = 'flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-emerald-500/15 border border-emerald-400/35';
-          row.innerHTML = `<div class="min-w-0"><div class="text-xs font-extrabold text-white truncate">${safeHtml(inv.fromName || 'Friend')}</div><div class="text-[10px] text-emerald-300">Invited you to ${safeHtml(inv.roomCode)}</div></div>` +
-            `<div class="flex gap-1.5 shrink-0"><button data-join-inv="${safeHtml(invId)}" class="bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black px-2.5 py-1 rounded-lg text-[10px]">Join</button><button data-drop-inv="${safeHtml(invId)}" class="bg-white/10 hover:bg-white/20 text-slate-200 font-bold px-2 py-1 rounded-lg text-[10px]">✕</button></div>`;
-          list.appendChild(row);
-        });
-        list.querySelectorAll('[data-join-inv]').forEach(btn => btn.addEventListener('click', () => {
-          const id = btn.getAttribute('data-join-inv');
-          const inv = mp.pendingInvites[id];
-          if (mp.db && mp.uid) mp.db.ref('users/' + mp.uid + '/invites/' + id).remove();
-          if (inv && inv.roomCode) {
-            switchMpTab('lobby');
-            joinMpRoom(inv.roomCode, false);
-          }
-        }));
-        list.querySelectorAll('[data-drop-inv]').forEach(btn => btn.addEventListener('click', () => {
-          const id = btn.getAttribute('data-drop-inv');
-          if (mp.db && mp.uid) mp.db.ref('users/' + mp.uid + '/invites/' + id).remove();
-        }));
+        if (sec && list) {
+          sec.classList.toggle('hidden', entries.length === 0);
+          list.innerHTML = '';
+          entries.forEach(([invId, inv]) => {
+            const row = document.createElement('div');
+            row.className = 'flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-emerald-500/15 border border-emerald-400/35';
+            row.innerHTML = `<div class="min-w-0"><div class="text-xs font-extrabold text-white truncate">${safeHtml(inv.fromName || 'Friend')}</div><div class="text-[10px] text-emerald-300 truncate">${safeHtml(inv.roomCode)}${inv.trackName ? ' · ' + safeHtml(inv.trackName) : ''}</div></div>` +
+              `<div class="flex gap-1.5 shrink-0"><button data-join-inv="${safeHtml(invId)}" class="bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black px-2.5 py-1 rounded-lg text-[10px]">Join</button><button data-drop-inv="${safeHtml(invId)}" class="bg-white/10 hover:bg-white/20 text-slate-200 font-bold px-2 py-1 rounded-lg text-[10px]">✕</button></div>`;
+            list.appendChild(row);
+          });
+          list.querySelectorAll('[data-join-inv]').forEach(btn => btn.addEventListener('click', () => {
+            const id = btn.getAttribute('data-join-inv');
+            const inv = mp.pendingInvites[id];
+            if (mp.db && mp.uid) mp.db.ref('users/' + mp.uid + '/invites/' + id).remove();
+            hideIncomingInviteToast();
+            if (inv && inv.roomCode) {
+              joinMpRoom(inv.roomCode, false);
+            }
+          }));
+          list.querySelectorAll('[data-drop-inv]').forEach(btn => btn.addEventListener('click', () => {
+            const id = btn.getAttribute('data-drop-inv');
+            if (mp.db && mp.uid) mp.db.ref('users/' + mp.uid + '/invites/' + id).remove();
+            if (activeToastInviteId === id) hideIncomingInviteToast();
+          }));
+        }
+        // Pop up live floating invite toast for newest invite!
+        if (entries.length > 0) {
+          entries.sort((a, b) => ((b[1] && b[1].sentAt) || 0) - ((a[1] && a[1].sentAt) || 0));
+          showIncomingInviteToast(entries[0][0], entries[0][1]);
+        } else {
+          hideIncomingInviteToast();
+        }
         updateFriendsNotifBadge();
       }
 
@@ -8633,7 +9424,7 @@
           const fromUid = btn.getAttribute('data-acc-req');
           const req = mp.pendingReqs[fromUid];
           if (!mp.db || !mp.uid || !req) return;
-          const myName = (document.getElementById('mpNameInput').value || 'Driver').trim().slice(0, 16);
+          const myName = getCurrentPlayerName();
           mp.db.ref('users/' + mp.uid + '/friends/' + fromUid).set({ name: req.fromName || 'Driver', code: req.fromCode || '', since: Date.now() });
           mp.db.ref('users/' + fromUid + '/friends/' + mp.uid).set({ name: myName, code: mp.friendCode || '', since: Date.now() });
           mp.db.ref('users/' + mp.uid + '/friendRequests/' + fromUid).remove();
@@ -8646,12 +9437,40 @@
         updateFriendsNotifBadge();
       }
 
+      function renderRoomScreenInviteList() {
+        const box = document.getElementById('roomScreenInviteList');
+        if (!box) return;
+        const entries = Object.entries(mp.friendsMap || {});
+        if (!entries.length) {
+          box.innerHTML = '<div class="col-span-full text-[11px] text-slate-400 bg-white/5 rounded-xl px-3 py-2.5 text-center">No friends added yet — share Room Code or add friends via Game ID!</div>';
+          return;
+        }
+        box.innerHTML = '';
+        entries.forEach(([fUid, fInfo]) => {
+          const pres = mp.friendPresence[fUid] || {};
+          const online = !!pres.online;
+          const card = document.createElement('div');
+          card.className = 'flex items-center justify-between gap-2 px-2.5 py-2 rounded-xl bg-white/5 border border-white/10';
+          card.innerHTML = `<div class="flex items-center gap-2 min-w-0"><span class="w-2 h-2 rounded-full ${online ? 'bg-emerald-400' : 'bg-slate-500'} shrink-0"></span><div class="min-w-0"><div class="text-xs font-extrabold text-white truncate">${safeHtml(pres.name || fInfo.name || 'Friend')}</div><div class="text-[9.5px] text-slate-400">${online ? 'Online' : 'Offline'}</div></div></div>` +
+            `<button type="button" data-rinv="${safeHtml(fUid)}" class="bg-amber-400 hover:bg-amber-300 text-slate-950 font-black px-2.5 py-1 rounded-lg text-[10px] shrink-0 transition">Invite</button>`;
+          box.appendChild(card);
+        });
+        box.querySelectorAll('[data-rinv]').forEach(btn => btn.addEventListener('click', () => {
+          const fUid = btn.getAttribute('data-rinv');
+          if (sendInviteToFriend(fUid)) {
+            btn.textContent = 'Sent ✓';
+            btn.className = 'bg-emerald-500/25 border border-emerald-400/50 text-emerald-200 font-black px-2.5 py-1 rounded-lg text-[10px] shrink-0';
+          }
+        }));
+      }
+
       function renderFriendsList() {
         const box = document.getElementById('mpFriendsList');
         if (!box) return;
         const entries = Object.entries(mp.friendsMap);
         if (!entries.length) {
           box.innerHTML = '<div class="text-center py-4 text-slate-400 text-[11px]">No friends yet — share your Friend Code above!</div>';
+          renderRoomScreenInviteList();
           return;
         }
         box.innerHTML = '';
@@ -8674,24 +9493,13 @@
         box.querySelectorAll('[data-join-f]').forEach(btn => btn.addEventListener('click', () => {
           const fUid = btn.getAttribute('data-join-f');
           const pres = mp.friendPresence[fUid];
-          if (pres && pres.roomCode) {
-            switchMpTab('lobby');
-            joinMpRoom(pres.roomCode, false);
-          }
+          if (pres && pres.roomCode) joinMpRoom(pres.roomCode, false);
         }));
         box.querySelectorAll('[data-inv-f]').forEach(btn => btn.addEventListener('click', () => {
           const fUid = btn.getAttribute('data-inv-f');
-          if (!mp.db || !mp.uid) return;
-          let targetRoom = mp.roomCode;
-          if (!targetRoom) {
-            targetRoom = 'APEX-' + Math.floor(1000 + Math.random() * 9000);
-            joinMpRoom(targetRoom, true);
+          if (sendInviteToFriend(fUid)) {
+            btn.textContent = 'Sent ✓';
           }
-          const myName = (document.getElementById('mpNameInput').value || 'Driver').trim().slice(0, 16);
-          mp.db.ref('users/' + fUid + '/invites/' + mp.uid).set({
-            fromUid: mp.uid, fromName: myName, roomCode: targetRoom, sentAt: Date.now()
-          });
-          setMpStatus('bg-emerald-400', `Invite sent for room ${targetRoom}!`);
         }));
         box.querySelectorAll('[data-rem-f]').forEach(btn => btn.addEventListener('click', () => {
           const fUid = btn.getAttribute('data-rem-f');
@@ -8699,6 +9507,7 @@
           mp.db.ref('users/' + mp.uid + '/friends/' + fUid).remove();
           mp.db.ref('users/' + fUid + '/friends/' + mp.uid).remove();
         }));
+        renderRoomScreenInviteList();
       }
 
       function detachSocialListeners() {
@@ -8721,20 +9530,34 @@
         updateAuthUI();
 
         if (!mp.db) return;
-        const pName = (document.getElementById('mpNameInput') && document.getElementById('mpNameInput').value.trim()) || 'Driver';
+        const pName = getCurrentPlayerName();
+        mp.db.ref('users/' + uid + '/profile').once('value').then(snap => {
+          const prof = snap.val() || {};
+          if (typeof prof.rankPoints === 'number' && prof.rankPoints > rankState.rp) {
+            rankState.rp = prof.rankPoints;
+            rankState.wins = Math.max(rankState.wins, prof.rankWins || 0);
+            rankState.races = Math.max(rankState.races, prof.rankRaces || 0);
+            saveRankState();
+            updateRankUI();
+          }
+          if (prof.name && !getSavedCustomName()) {
+            savePlayerDisplayName(prof.name);
+          }
+          syncRankToFirebase();
+        }).catch(() => {});
+
         mp.db.ref('users/' + uid + '/profile').update({
-          name: pName.slice(0, 16),
+          name: pName,
           code: mp.friendCode,
           isGoogle: !!(userObj && !userObj.isAnonymous),
           updatedAt: Date.now()
         });
-        mp.db.ref('friendCodes/' + mp.friendCode).set({ uid, name: pName.slice(0, 16) });
+        mp.db.ref('friendCodes/' + mp.friendCode).set({ uid, name: pName });
         updatePresence(mp.roomCode);
 
         mp.friendsRef = mp.db.ref('users/' + uid + '/friends');
         mp.friendsRef.on('value', snap => {
           mp.friendsMap = snap.val() || {};
-          // Subscribe to presence for each friend
           Object.keys(mp.presenceUnsubs).forEach(fUid => {
             if (!mp.friendsMap[fUid]) {
               try { mp.presenceUnsubs[fUid].off(); } catch (e) {}
@@ -8768,7 +9591,7 @@
         });
 
         const isGoogle = !!(userObj && !userObj.isAnonymous && userObj.providerData && userObj.providerData.length);
-        setMpStatus('bg-emerald-400', isGoogle ? `Signed in as ${userObj.displayName || 'Racer'} — Ready!` : 'Firebase Connected — Ready to race online!');
+        setMpStatus('bg-emerald-400', isGoogle ? `Signed in as ${pName} — Ready!` : 'Firebase Connected — Ready to race online!');
       }
 
       function switchMpTab(tab) {
@@ -8797,7 +9620,7 @@
           return false;
         }
         if (!cfg || !cfg.apiKey || !cfg.databaseURL) {
-          setMpStatus('bg-amber-400', 'Paste valid firebaseConfig (needs apiKey & databaseURL)');
+          setMpStatus('bg-amber-400', 'Invalid Firebase config');
           return false;
         }
         try {
@@ -8844,38 +9667,143 @@
         return mp.remotes[uid];
       }
 
+      function updateMaxPlayersButtonsUI(val) {
+        mp.maxPlayers = Math.max(2, Math.min(6, Number(val) || 4));
+        const l1 = document.getElementById('mpMaxPlayersLabel');
+        const l2 = document.getElementById('roomMaxPlayersLabel');
+        if (l1) l1.textContent = `${mp.maxPlayers} Players`;
+        if (l2) l2.textContent = `${mp.maxPlayers} Players`;
+        document.querySelectorAll('.mp-maxp-btn').forEach(b => {
+          const active = Number(b.getAttribute('data-maxp')) === mp.maxPlayers;
+          b.className = active
+            ? 'mp-maxp-btn py-1.5 rounded-lg text-xs font-black border border-emerald-400 bg-emerald-500 text-slate-950 transition'
+            : 'mp-maxp-btn py-1.5 rounded-lg text-xs font-black border border-white/15 bg-white/5 text-slate-300 transition';
+        });
+        document.querySelectorAll('.room-maxp-btn').forEach(b => {
+          const active = Number(b.getAttribute('data-rmaxp')) === mp.maxPlayers;
+          b.className = active
+            ? 'room-maxp-btn py-1.5 rounded-lg text-xs font-black border border-emerald-400 bg-emerald-500 text-slate-950 transition'
+            : 'room-maxp-btn py-1.5 rounded-lg text-xs font-black border border-white/15 bg-white/5 text-slate-300 transition';
+        });
+      }
+
       function renderMpPlayerList(data) {
         const box = document.getElementById('mpPlayerList');
-        if (!box) return;
-        box.innerHTML = '';
+        const counter = document.getElementById('mpSlotCounter');
+        const screenSlots = document.getElementById('roomScreenSlots');
+        const screenPill = document.getElementById('roomScreenSlotPill');
         const entries = Object.entries(data || {});
-        if (!entries.length) {
-          box.innerHTML = '<div class="text-slate-400">Waiting for players...</div>';
-          return;
+        const maxP = Math.max(2, Math.min(6, Number(mp.maxPlayers) || 4));
+        if (counter) counter.textContent = `${entries.length} / ${maxP}`;
+        if (screenPill) screenPill.textContent = `${entries.length} / ${maxP} PLAYERS`;
+
+        if (box) {
+          box.innerHTML = '';
+          entries.forEach(([uid, p], idx) => {
+            const row = document.createElement('div');
+            row.className = 'flex items-center justify-between px-2.5 py-1.5 rounded-lg bg-white/8 border border-emerald-400/20';
+            const isMe = uid === mp.uid;
+            row.innerHTML = `<span class="font-bold text-white truncate"><span class="text-emerald-400 mr-1.5">${idx + 1}.</span>${safeHtml(p.name || 'Driver')}${isMe ? ' (You)' : ''}</span><span class="text-[10px] text-emerald-300 font-black shrink-0 ml-2">READY</span>`;
+            box.appendChild(row);
+          });
+          for (let slot = entries.length; slot < maxP; slot++) {
+            const row = document.createElement('div');
+            row.className = 'flex items-center justify-between px-2.5 py-1.5 rounded-lg bg-white/[0.03] border border-dashed border-white/12 text-slate-500';
+            row.innerHTML = `<span class="text-[11px] font-semibold"><span class="mr-1.5">${slot + 1}.</span>Waiting for player...</span><span class="text-[9px] uppercase font-bold">OPEN</span>`;
+            box.appendChild(row);
+          }
         }
-        entries.forEach(([uid, p]) => {
-          const row = document.createElement('div');
-          row.className = 'flex items-center justify-between px-2.5 py-1.5 rounded-lg bg-white/5';
-          const isMe = uid === mp.uid;
-          row.innerHTML = `<span class="font-bold text-white">${(p.name || 'Driver').replace(/[<>&]/g,'')}${isMe ? ' (You)' : ''}</span><span class="text-[10px] text-emerald-300 font-bold">READY</span>`;
-          box.appendChild(row);
-        });
+
+        if (screenSlots) {
+          screenSlots.innerHTML = '';
+          entries.forEach(([uid, p], idx) => {
+            const isMe = uid === mp.uid;
+            const tierLabel = p.rankTier || 'BRONZE';
+            const card = document.createElement('div');
+            card.className = 'flex items-center justify-between gap-2 px-3 py-2.5 rounded-xl bg-gradient-to-r from-emerald-500/15 to-slate-800/80 border border-emerald-400/35';
+            card.innerHTML = `<div class="flex items-center gap-2.5 min-w-0">` +
+              `<div class="w-7 h-7 rounded-lg bg-emerald-400/20 text-emerald-300 font-black text-xs flex items-center justify-center shrink-0">${idx + 1}</div>` +
+              `<div class="min-w-0"><div class="text-xs font-extrabold text-white truncate">${safeHtml(p.name || 'Driver')}${isMe ? ' (You)' : ''}</div>` +
+              `<div class="text-[9.5px] text-amber-300 font-bold uppercase">${safeHtml(tierLabel)}</div></div></div>` +
+              `<span class="px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300 text-[9.5px] font-black shrink-0">${idx === 0 ? '👑 HOST' : 'READY'}</span>`;
+            screenSlots.appendChild(card);
+          });
+          for (let slot = entries.length; slot < maxP; slot++) {
+            const card = document.createElement('button');
+            card.type = 'button';
+            card.className = 'flex items-center justify-between gap-2 px-3 py-2.5 rounded-xl bg-white/[0.03] hover:bg-white/[0.08] border border-dashed border-white/15 text-slate-400 transition text-left';
+            card.innerHTML = `<div class="flex items-center gap-2.5"><div class="w-7 h-7 rounded-lg bg-white/5 text-slate-500 font-black text-xs flex items-center justify-center">${slot + 1}</div><span class="text-xs font-semibold">Open Slot — Tap to Share</span></div><span class="text-[9.5px] font-black text-sky-400 uppercase">+ INVITE</span>`;
+            card.addEventListener('click', () => {
+              const shareBtn = document.getElementById('btnRoomShareLink');
+              if (shareBtn) shareBtn.click();
+            });
+            screenSlots.appendChild(card);
+          }
+        }
+      }
+
+      function openCustomRoomScreen() {
+        document.getElementById('mpOverlay').classList.add('hidden');
+        document.getElementById('startOverlay').classList.add('hidden');
+        const scr = document.getElementById('customRoomScreen');
+        if (scr) scr.classList.remove('hidden');
+        const codeEl = document.getElementById('roomScreenCode');
+        if (codeEl && mp.roomCode) codeEl.textContent = mp.roomCode;
+        const roleBadge = document.getElementById('roomRoleBadge');
+        if (roleBadge) roleBadge.textContent = mp.isHost ? 'HOST' : 'PLAYER';
+        const hostCtrls = document.getElementById('roomHostControls');
+        if (hostCtrls) hostCtrls.classList.toggle('hidden', !mp.isHost);
+        const startBtn = document.getElementById('btnRoomStartRace');
+        if (startBtn) {
+          startBtn.textContent = mp.isHost ? 'START CUSTOM RACE' : 'WAITING FOR HOST TO START...';
+          startBtn.disabled = !mp.isHost;
+          startBtn.classList.toggle('opacity-60', !mp.isHost);
+        }
+        drawMpTrackPreview(state.currentLevelIndex);
+        renderRoomScreenInviteList();
+      }
+
+      function closeCustomRoomScreen() {
+        const scr = document.getElementById('customRoomScreen');
+        if (scr) scr.classList.add('hidden');
       }
 
       function joinMpRoom(code, isHost) {
         if (!mp.connected || !mp.db) {
-          setMpStatus('bg-amber-400', 'Connect Firebase Config first!');
+          setMpStatus('bg-amber-400', 'Connecting to Firebase...');
           return;
         }
-        leaveMpRoom();
-        mp.roomCode = code.toUpperCase().trim();
+        const normCode = code.toUpperCase().trim();
+        if (!isHost) {
+          mp.db.ref('rooms/' + normCode).once('value').then(snap => {
+            const rVal = snap.val() || {};
+            const meta = rVal.meta || {};
+            const pMap = rVal.players || {};
+            const cap = Math.max(2, Math.min(6, Number(meta.maxPlayers) || 6));
+            const count = Object.keys(pMap).filter(k => k !== mp.uid).length;
+            if (count >= cap) {
+              setMpStatus('bg-rose-400', `Room ${normCode} is FULL (${count}/${cap})!`);
+              return;
+            }
+            if (typeof meta.maxPlayers === 'number') updateMaxPlayersButtonsUI(cap);
+            enterMpRoomInternal(normCode, false);
+          }).catch(() => enterMpRoomInternal(normCode, false));
+          return;
+        }
+        enterMpRoomInternal(normCode, true);
+      }
+
+      function enterMpRoomInternal(normCode, isHost) {
+        leaveMpRoom(true);
+        mp.roomCode = normCode;
         mp.isHost = !!isHost;
         mp.roomRef = mp.db.ref('rooms/' + mp.roomCode);
         mp.playersRef = mp.roomRef.child('players');
-        const pName = (document.getElementById('mpNameInput').value || 'Driver').trim().slice(0, 16);
+        const pName = getCurrentPlayerName();
         const myRef = mp.playersRef.child(mp.uid);
         myRef.set({
           name: pName,
+          rankTier: getRankTier(rankState.rp).cur.name,
           paint: (PAINTS[state.paintIndex] || PAINTS[0]).hex,
           x: Math.round(player.pos.x * 100) / 100,
           y: 0,
@@ -8886,7 +9814,12 @@
         });
         myRef.onDisconnect().remove();
         if (isHost) {
-          mp.roomRef.child('meta').set({ state: 'lobby', levelIdx: state.currentLevelIndex, createdAt: Date.now() });
+          mp.roomRef.child('meta').set({
+            state: 'lobby',
+            levelIdx: state.currentLevelIndex,
+            maxPlayers: Math.max(2, Math.min(6, Number(mp.maxPlayers) || 4)),
+            createdAt: Date.now()
+          });
         }
 
         mp.playersRef.on('value', snap => {
@@ -8906,22 +9839,40 @@
         mp.roomRef.child('meta').on('value', snap => {
           const meta = snap.val();
           if (!meta) return;
-          if (typeof meta.levelIdx === 'number' && meta.levelIdx !== state.currentLevelIndex && meta.state === 'lobby') {
-            selectLevel(meta.levelIdx);
+          if (typeof meta.maxPlayers === 'number') {
+            updateMaxPlayersButtonsUI(meta.maxPlayers);
+          }
+          if (typeof meta.levelIdx === 'number' && LEVELS[meta.levelIdx]) {
+            const trEl = document.getElementById('mpActiveTrackName');
+            if (trEl) trEl.textContent = `L${LEVELS[meta.levelIdx].id} · ${LEVELS[meta.levelIdx].name}`;
+            const sel1 = document.getElementById('mpTrackSelect');
+            const sel2 = document.getElementById('roomTrackSelect');
+            if (sel1 && Number(sel1.value) !== meta.levelIdx) sel1.value = String(meta.levelIdx);
+            if (sel2 && Number(sel2.value) !== meta.levelIdx) sel2.value = String(meta.levelIdx);
+            drawMpTrackPreview(meta.levelIdx);
+            if (meta.levelIdx !== state.currentLevelIndex && meta.state === 'lobby') {
+              selectLevel(meta.levelIdx);
+            }
           }
           if (meta.state === 'racing' && state.mode === 'menu') {
             document.getElementById('mpOverlay').classList.add('hidden');
+            closeCustomRoomScreen();
+            state.isRankedRace = false;
             startCountdown();
           }
         });
 
         document.getElementById('mpActiveRoomCode').textContent = mp.roomCode;
+        const curLvl = LEVELS[state.currentLevelIndex] || LEVELS[0];
+        const actTr = document.getElementById('mpActiveTrackName');
+        if (actTr && curLvl) actTr.textContent = `L${curLvl.id} · ${curLvl.name}`;
         document.getElementById('mpRoomPanel').classList.remove('hidden');
         updatePresence(mp.roomCode);
         setMpStatus('bg-emerald-400', `Joined Room ${mp.roomCode}`);
+        openCustomRoomScreen();
       }
 
-      function leaveMpRoom() {
+      function leaveMpRoom(silent) {
         try {
           if (mp.playersRef) {
             if (mp.uid) mp.playersRef.child(mp.uid).remove();
@@ -8934,6 +9885,10 @@
         updatePresence(null);
         const rp = document.getElementById('mpRoomPanel');
         if (rp) rp.classList.add('hidden');
+        if (!silent) {
+          closeCustomRoomScreen();
+          document.getElementById('startOverlay').classList.remove('hidden');
+        }
       }
 
       function updateMultiplayerSync(dt) {
@@ -8959,14 +9914,273 @@
       try { localStorage.removeItem('apex_carbon_fb_cfg'); } catch (e) {}
       if (DEFAULT_FIREBASE_CONFIG) initFirebaseFromConfig(DEFAULT_FIREBASE_CONFIG);
 
+      function drawMpTrackPreview(idx) {
+        const lv = LEVELS[idx] || LEVELS[0];
+        if (!lv) return;
+        const lapKm = (computeTrackLengthMeters(lv) / 1000);
+        const totalKm = (lapKm * lv.laps).toFixed(1);
+        const tEl = document.getElementById('mpPreviewTitle');
+        const sEl = document.getElementById('mpPreviewSub');
+        const lEl = document.getElementById('mpPreviewLaps');
+        const eEl = document.getElementById('mpPreviewEnv');
+        const dEl = document.getElementById('mpPreviewDiff');
+        const lenEl = document.getElementById('mpPreviewLength');
+        const longB = document.getElementById('mpPreviewLongBadge');
+        if (tEl) tEl.textContent = lv.name;
+        if (sEl) sEl.textContent = lv.subtitle || '';
+        if (lEl) lEl.textContent = `${lv.laps} LAP${lv.laps > 1 ? 'S' : ''}`;
+        if (eEl) eEl.textContent = (lv.env || '').replace(/_/g, ' ');
+        if (dEl) dEl.textContent = lv.diff || 'PRO';
+        if (lenEl) lenEl.textContent = `${totalKm} KM`;
+        if (longB) longB.classList.toggle('hidden', !lv.isLong);
+
+        // Also update Full-Screen Custom Room Hero Map & Metadata
+        const rTitle = document.getElementById('roomMapTitle');
+        const rSub = document.getElementById('roomMapSub');
+        const rLen = document.getElementById('roomMapLengthBadge');
+        const rLong = document.getElementById('roomMapLongTag');
+        if (rTitle) rTitle.textContent = `L${lv.id} · ${lv.name}`;
+        if (rSub) rSub.textContent = lv.subtitle || '';
+        if (rLen) rLen.textContent = `${totalKm} KM · ${lv.laps} LAP${lv.laps > 1 ? 'S' : ''}`;
+        if (rLong) rLong.classList.toggle('hidden', !lv.isLong);
+
+        renderTrackMapCanvas(document.getElementById('mpTrackPreviewCanvas'), lv);
+        renderTrackMapCanvas(document.getElementById('roomHeroMapCanvas'), lv);
+      }
+
+      function populateTrackSelectElement(sel) {
+        if (!sel) return;
+        sel.innerHTML = '';
+        const grpLong = document.createElement('optgroup');
+        grpLong.label = '★ LONG ROOM TRACKS (ENDURANCE)';
+        const grpCareer = document.createElement('optgroup');
+        grpCareer.label = 'CAREER CIRCUITS (L1–L24)';
+        LEVELS.forEach((lv, idx) => {
+          const opt = document.createElement('option');
+          opt.value = String(idx);
+          const km = ((computeTrackLengthMeters(lv) / 1000) * lv.laps).toFixed(1);
+          opt.textContent = `L${lv.id} · ${lv.name} (${lv.laps}L · ${km} km)`;
+          if (idx === state.currentLevelIndex) opt.selected = true;
+          (lv.isLong ? grpLong : grpCareer).appendChild(opt);
+        });
+        sel.appendChild(grpLong);
+        sel.appendChild(grpCareer);
+      }
+
+      function populateMpTrackSelect() {
+        populateTrackSelectElement(document.getElementById('mpTrackSelect'));
+        populateTrackSelectElement(document.getElementById('roomTrackSelect'));
+      }
+      populateMpTrackSelect();
+      drawMpTrackPreview(state.currentLevelIndex);
+
+      function handleTrackSelectionChange(newIdx) {
+        const idx = Math.max(0, Math.min(LEVELS.length - 1, Number(newIdx) || 0));
+        selectLevel(idx);
+        drawMpTrackPreview(idx);
+        const s1 = document.getElementById('mpTrackSelect');
+        const s2 = document.getElementById('roomTrackSelect');
+        if (s1) s1.value = String(idx);
+        if (s2) s2.value = String(idx);
+        const lv = LEVELS[idx];
+        const actTr = document.getElementById('mpActiveTrackName');
+        if (actTr && lv) actTr.textContent = `L${lv.id} · ${lv.name}`;
+        if (mp.roomRef && mp.isHost) {
+          mp.roomRef.child('meta').update({ levelIdx: idx });
+          setMpStatus('bg-emerald-400', `Track changed to L${lv.id} · ${lv.name}`);
+        }
+      }
+
+      document.getElementById('mpTrackSelect').addEventListener('change', e => handleTrackSelectionChange(e.target.value));
+      document.getElementById('roomTrackSelect').addEventListener('change', e => handleTrackSelectionChange(e.target.value));
+
+      function copyTextSafe(txt, btnEl, origLabel) {
+        const done = () => {
+          if (btnEl) { btnEl.textContent = 'Copied!'; setTimeout(() => { btnEl.textContent = origLabel; }, 1200); }
+        };
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(txt).then(done).catch(done);
+        } else {
+          const ta = document.createElement('textarea'); ta.value = txt; document.body.appendChild(ta); ta.select();
+          try { document.execCommand('copy'); } catch (e) {} document.body.removeChild(ta); done();
+        }
+      }
+
+      function shareCurrentRoom() {
+        if (!mp.roomCode) return;
+        const lv = LEVELS[state.currentLevelIndex] || LEVELS[0];
+        const km = ((computeTrackLengthMeters(lv) / 1000) * lv.laps).toFixed(1);
+        const msg = `Join my APEX CARBON race room!\nRoom Code: ${mp.roomCode}\nMap: ${lv.name} (${lv.laps} Laps · ${km} km)\nPlay: https://aman0009871-oss.github.io/Apex-carbon/`;
+        if (navigator.share) {
+          navigator.share({ title: 'APEX CARBON Race Room', text: msg }).catch(() => {});
+        } else {
+          copyTextSafe(msg, document.getElementById('btnRoomShareLink'), 'Share');
+          setMpStatus('bg-emerald-400', 'Room invite copied — paste in WhatsApp!');
+        }
+      }
+
+      function renderQuickInviteDrawer() {
+        const list = document.getElementById('mpQuickInviteList');
+        if (!list) return;
+        const entries = Object.entries(mp.friendsMap || {});
+        if (!entries.length) {
+          list.innerHTML = '<div class="text-[10px] text-slate-400 text-center py-2">No friends added yet — use the Friends tab or Share button!</div>';
+          return;
+        }
+        list.innerHTML = '';
+        entries.forEach(([fUid, fInfo]) => {
+          const pres = mp.friendPresence[fUid] || {};
+          const online = !!pres.online;
+          const row = document.createElement('div');
+          row.className = 'flex items-center justify-between px-2 py-1 rounded-lg bg-white/5';
+          row.innerHTML = `<span class="text-[11px] font-bold text-white truncate flex items-center gap-1.5"><span class="w-1.5 h-1.5 rounded-full ${online ? 'bg-emerald-400' : 'bg-slate-500'}"></span>${safeHtml(pres.name || fInfo.name || 'Friend')}</span>` +
+            `<button data-qinv="${safeHtml(fUid)}" class="bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black px-2 py-0.5 rounded text-[10px] shrink-0">Invite</button>`;
+          list.appendChild(row);
+        });
+        list.querySelectorAll('[data-qinv]').forEach(btn => btn.addEventListener('click', () => {
+          const fUid = btn.getAttribute('data-qinv');
+          if (sendInviteToFriend(fUid)) {
+            btn.textContent = 'Sent!';
+            btn.classList.replace('bg-emerald-500', 'bg-slate-600');
+          }
+        }));
+      }
+
+      // Wire Home & Online Game Name Editing
+      document.getElementById('btnHomeEditName').addEventListener('click', () => {
+        const row = document.getElementById('homeNameEditRow');
+        const inp = document.getElementById('homeNameInput');
+        if (!row) return;
+        row.classList.toggle('hidden');
+        if (!row.classList.contains('hidden') && inp) {
+          inp.value = getCurrentPlayerName();
+          inp.focus();
+        }
+      });
+      document.getElementById('btnHomeSaveName').addEventListener('click', () => {
+        const inp = document.getElementById('homeNameInput');
+        if (inp) savePlayerDisplayName(inp.value);
+        const row = document.getElementById('homeNameEditRow');
+        if (row) row.classList.add('hidden');
+      });
+      document.getElementById('homeNameInput').addEventListener('keydown', e => {
+        if (e.key === 'Enter') document.getElementById('btnHomeSaveName').click();
+      });
+      document.getElementById('btnMpEditName').addEventListener('click', () => {
+        switchMpTab('lobby');
+        const inp = document.getElementById('mpNameInput');
+        if (inp) { inp.focus(); inp.select(); }
+      });
+
+      // Wire Online Modal Open/Close
       document.getElementById('btnOpenMp').addEventListener('click', () => {
+        // Default room track select to first Long Endurance track if currently on L1 so player sees long tracks right away
+        const sel = document.getElementById('mpTrackSelect');
+        if (sel) sel.value = String(state.currentLevelIndex);
+        drawMpTrackPreview(state.currentLevelIndex);
         document.getElementById('mpOverlay').classList.remove('hidden');
       });
       document.getElementById('btnCloseMp').addEventListener('click', () => {
         document.getElementById('mpOverlay').classList.add('hidden');
       });
 
+      // Wire Max Players Pills (both Online modal & Full-Screen Custom Room)
+      document.querySelectorAll('.mp-maxp-btn').forEach(btn => btn.addEventListener('click', () => {
+        const val = Number(btn.getAttribute('data-maxp')) || 4;
+        updateMaxPlayersButtonsUI(val);
+        if (mp.roomRef && mp.isHost) mp.roomRef.child('meta').update({ maxPlayers: mp.maxPlayers });
+      }));
+      document.querySelectorAll('.room-maxp-btn').forEach(btn => btn.addEventListener('click', () => {
+        const val = Number(btn.getAttribute('data-rmaxp')) || 4;
+        updateMaxPlayersButtonsUI(val);
+        if (mp.roomRef && mp.isHost) mp.roomRef.child('meta').update({ maxPlayers: mp.maxPlayers });
+      }));
+
+      // Wire Custom Room Screen buttons
+      document.getElementById('btnMpCopyRoom').addEventListener('click', () => {
+        if (mp.roomCode) copyTextSafe(mp.roomCode, document.getElementById('btnMpCopyRoom'), 'Copy');
+      });
+      document.getElementById('btnRoomCopyCode').addEventListener('click', () => {
+        if (mp.roomCode) copyTextSafe(mp.roomCode, document.getElementById('btnRoomCopyCode'), 'Copy');
+      });
+      document.getElementById('btnMpShareRoom').addEventListener('click', shareCurrentRoom);
+      document.getElementById('btnRoomShareLink').addEventListener('click', shareCurrentRoom);
+      document.getElementById('btnRoomRefreshInvites').addEventListener('click', renderRoomScreenInviteList);
+      document.getElementById('btnRoomBackToOnline').addEventListener('click', () => {
+        switchMpTab('friends');
+        document.getElementById('mpOverlay').classList.remove('hidden');
+      });
+      document.getElementById('btnRoomLeaveScreen').addEventListener('click', () => {
+        leaveMpRoom(false);
+        setMpStatus('bg-emerald-400', 'Left room — Ready to join another');
+      });
+      document.getElementById('btnRoomStartRace').addEventListener('click', () => {
+        if (!mp.isHost) return;
+        if (mp.roomRef) mp.roomRef.child('meta').update({ state: 'racing', levelIdx: state.currentLevelIndex });
+        closeCustomRoomScreen();
+        state.isRankedRace = false;
+        startCountdown();
+      });
+
+      document.getElementById('btnMpRoomInvite').addEventListener('click', () => {
+        const d = document.getElementById('mpQuickInviteDrawer');
+        if (!d) return;
+        d.classList.toggle('hidden');
+        if (!d.classList.contains('hidden')) renderQuickInviteDrawer();
+      });
+
+      // Wire Global Incoming Invite Popup buttons
+      document.getElementById('btnToastInviteJoin').addEventListener('click', () => {
+        const id = activeToastInviteId;
+        const inv = id ? mp.pendingInvites[id] : null;
+        if (mp.db && mp.uid && id) mp.db.ref('users/' + mp.uid + '/invites/' + id).remove();
+        hideIncomingInviteToast();
+        if (inv && inv.roomCode) joinMpRoom(inv.roomCode, false);
+      });
+      document.getElementById('btnToastInviteDecline').addEventListener('click', () => {
+        const id = activeToastInviteId;
+        if (mp.db && mp.uid && id) mp.db.ref('users/' + mp.uid + '/invites/' + id).remove();
+        hideIncomingInviteToast();
+      });
+      document.getElementById('btnToastInviteDismiss').addEventListener('click', () => {
+        if (activeToastInviteId && mp.pendingInvites[activeToastInviteId]) {
+          dismissedInviteIds[activeToastInviteId] = mp.pendingInvites[activeToastInviteId].sentAt;
+        }
+        hideIncomingInviteToast();
+      });
+
+      // Wire Ranked Mode Modal
+      document.getElementById('btnOpenRank').addEventListener('click', () => {
+        updateRankUI();
+        renderRankLeaderboard();
+        document.getElementById('rankOverlay').classList.remove('hidden');
+      });
+      document.getElementById('btnCloseRank').addEventListener('click', () => {
+        document.getElementById('rankOverlay').classList.add('hidden');
+      });
+      document.getElementById('btnRankFmtSprint').addEventListener('click', () => {
+        rankState.format = 'sprint';
+        document.getElementById('btnRankFmtSprint').className = 'py-2 px-3 rounded-xl text-xs font-black border border-amber-400 bg-amber-500/20 text-amber-200 transition';
+        document.getElementById('btnRankFmtLong').className = 'py-2 px-3 rounded-xl text-xs font-bold border border-white/15 bg-white/5 text-slate-300 transition';
+      });
+      document.getElementById('btnRankFmtLong').addEventListener('click', () => {
+        rankState.format = 'long';
+        document.getElementById('btnRankFmtLong').className = 'py-2 px-3 rounded-xl text-xs font-black border border-amber-400 bg-amber-500/20 text-amber-200 transition';
+        document.getElementById('btnRankFmtSprint').className = 'py-2 px-3 rounded-xl text-xs font-bold border border-white/15 bg-white/5 text-slate-300 transition';
+      });
+      document.getElementById('btnStartRankedMatch').addEventListener('click', () => {
+        const pool = LEVELS.map((lv, idx) => ({ lv, idx })).filter(x => rankState.format === 'long' ? !!x.lv.isLong : !x.lv.isLong);
+        const pick = pool[Math.floor(Math.random() * pool.length)] || { idx: 0 };
+        selectLevel(pick.idx);
+        state.isRankedRace = true;
+        document.getElementById('rankOverlay').classList.add('hidden');
+        startCountdown();
+      });
+
       document.getElementById('btnMpCreate').addEventListener('click', () => {
+        const sel = document.getElementById('mpTrackSelect');
+        const idx = sel ? Math.max(0, Math.min(LEVELS.length - 1, Number(sel.value) || 0)) : state.currentLevelIndex;
+        if (idx !== state.currentLevelIndex) selectLevel(idx);
         const code = 'APEX-' + Math.floor(1000 + Math.random() * 9000);
         joinMpRoom(code, true);
       });
@@ -8981,10 +10195,12 @@
       document.getElementById('btnMpStartRace').addEventListener('click', () => {
         if (mp.roomRef) mp.roomRef.child('meta').update({ state: 'racing', levelIdx: state.currentLevelIndex });
         document.getElementById('mpOverlay').classList.add('hidden');
+        closeCustomRoomScreen();
+        state.isRankedRace = false;
         startCountdown();
       });
       document.getElementById('btnMpLeave').addEventListener('click', () => {
-        leaveMpRoom();
+        leaveMpRoom(false);
         setMpStatus('bg-emerald-400', 'Left room — Ready to join another');
       });
 
@@ -8992,21 +10208,7 @@
       document.getElementById('tabMpFriends').addEventListener('click', () => switchMpTab('friends'));
 
       document.getElementById('btnCopyFriendCode').addEventListener('click', () => {
-        const code = mp.friendCode || '';
-        if (!code) return;
-        const done = () => {
-          const b = document.getElementById('btnCopyFriendCode');
-          if (b) { b.textContent = 'Copied!'; setTimeout(() => { b.textContent = 'Copy'; }, 1200); }
-        };
-        if (navigator.clipboard && navigator.clipboard.writeText) {
-          navigator.clipboard.writeText(code).then(done).catch(() => {
-            const ta = document.createElement('textarea'); ta.value = code; document.body.appendChild(ta); ta.select();
-            try { document.execCommand('copy'); } catch (e) {} document.body.removeChild(ta); done();
-          });
-        } else {
-          const ta = document.createElement('textarea'); ta.value = code; document.body.appendChild(ta); ta.select();
-          try { document.execCommand('copy'); } catch (e) {} document.body.removeChild(ta); done();
-        }
+        if (mp.friendCode) copyTextSafe(mp.friendCode, document.getElementById('btnCopyFriendCode'), 'Copy');
       });
 
       document.getElementById('btnGoogleSignIn').addEventListener('click', () => {
@@ -9039,13 +10241,7 @@
       });
 
       document.getElementById('mpNameInput').addEventListener('change', () => {
-        updateAuthUI();
-        if (mp.db && mp.uid) {
-          const nm = (document.getElementById('mpNameInput').value || 'Driver').trim().slice(0, 16);
-          mp.db.ref('users/' + mp.uid + '/profile/name').set(nm);
-          if (mp.friendCode) mp.db.ref('friendCodes/' + mp.friendCode + '/name').set(nm);
-          updatePresence(mp.roomCode);
-        }
+        savePlayerDisplayName(document.getElementById('mpNameInput').value);
       });
 
       document.getElementById('btnAddFriend').addEventListener('click', () => {
@@ -9061,7 +10257,7 @@
             setMpStatus('bg-rose-400', `No player found for code ${targetCode}`);
             return;
           }
-          const myName = (document.getElementById('mpNameInput').value || 'Driver').trim().slice(0, 16);
+          const myName = getCurrentPlayerName();
           mp.db.ref('users/' + found.uid + '/friendRequests/' + mp.uid).set({
             fromUid: mp.uid, fromName: myName, fromCode: mp.friendCode || '', sentAt: Date.now()
           });
@@ -9069,6 +10265,9 @@
           setMpStatus('bg-emerald-400', `Friend request sent to ${found.name || targetCode}!`);
         }).catch(err => setMpStatus('bg-rose-400', 'Lookup failed: ' + (err.message || 'check DB rules')));
       });
+
+      updateAuthUI();
+      updateRankUI();
 
       window.addEventListener('load', () => {
         handleResize();
