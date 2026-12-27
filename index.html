@@ -2,7 +2,12 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#020617" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <link rel="manifest" href="manifest.json" />
   <title>APEX CARBON — Dallas Skyline GP 3D</title>
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
@@ -16,8 +21,8 @@
     @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap');
     * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; user-select: none; }
     html, body {
-      margin: 0; padding: 0; width: 100%; height: 100%;
-      overflow: hidden; background: #07090f;
+      margin: 0; padding: 0; width: 100%; height: 100%; height: 100dvh;
+      overflow: hidden; overscroll-behavior: none; background: #020617;
       font-family: 'Inter', system-ui, -apple-system, sans-serif;
       color: #f8fafc;
     }
@@ -200,6 +205,7 @@
       <button id="btnStudio" title="Settings & Studio" class="glass hover:bg-white/15 px-3 py-2 rounded-full text-[11px] font-bold text-sky-300 transition border border-sky-400/35 shadow-lg">
         Studio
       </button>
+      <button id="btnFullscreen" type="button" title="Fullscreen Mode" class="glass hover:bg-white/15 px-2.5 py-2 rounded-full text-[11px] font-bold text-emerald-300 transition border border-emerald-400/35 shadow-lg">⛶</button>
       <button id="btnMute" title="Toggle Audio (M)" class="glass hover:bg-white/15 px-2.5 py-2 rounded-full text-[10px] font-semibold transition border border-white/10 hidden sm:inline-flex">
         SFX On
       </button>
@@ -10268,6 +10274,71 @@
 
       updateAuthUI();
       updateRankUI();
+
+      // =========================================================================
+      // 12. IMMERSIVE FULLSCREEN & LANDSCAPE ORIENTATION LOCK
+      // =========================================================================
+      function isInFullscreen() {
+        return !!(document.fullscreenElement || document.webkitFullscreenElement || document.mozFullScreenElement || document.msFullscreenElement);
+      }
+
+      function enterImmersiveFullscreen() {
+        try {
+          if (!isInFullscreen()) {
+            const el = document.documentElement;
+            const req = el.requestFullscreen || el.webkitRequestFullscreen || el.mozRequestFullScreen || el.msRequestFullscreen;
+            if (req) {
+              const p = req.call(el, { navigationUI: 'hide' });
+              if (p && p.catch) p.catch(() => {});
+            }
+          }
+          if (screen.orientation && screen.orientation.lock) {
+            screen.orientation.lock('landscape').catch(() => {});
+          }
+        } catch (e) {}
+      }
+
+      function toggleImmersiveFullscreen() {
+        try {
+          if (isInFullscreen()) {
+            const ex = document.exitFullscreen || document.webkitExitFullscreen || document.mozCancelFullScreen || document.msExitFullscreen;
+            if (ex) {
+              const p = ex.call(document);
+              if (p && p.catch) p.catch(() => {});
+            }
+          } else {
+            enterImmersiveFullscreen();
+          }
+        } catch (e) {}
+      }
+
+      const fsBtn = document.getElementById('btnFullscreen');
+      if (fsBtn) {
+        fsBtn.addEventListener('click', toggleImmersiveFullscreen);
+      }
+      document.addEventListener('fullscreenchange', () => {
+        const b = document.getElementById('btnFullscreen');
+        if (b) b.textContent = isInFullscreen() ? '⤢' : '⛶';
+        setTimeout(() => { if (typeof handleResize === 'function') handleResize(); }, 80);
+      });
+      document.addEventListener('webkitfullscreenchange', () => {
+        const b = document.getElementById('btnFullscreen');
+        if (b) b.textContent = isInFullscreen() ? '⤢' : '⛶';
+        setTimeout(() => { if (typeof handleResize === 'function') handleResize(); }, 80);
+      });
+
+      // Auto-request fullscreen & landscape on first user tap (required by Android Chrome / WebView)
+      ['btnStartRace', 'btnOpenMp', 'btnOpenRank', 'btnStartShowcase'].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.addEventListener('click', () => enterImmersiveFullscreen());
+      });
+      let firstGestureFsDone = false;
+      document.addEventListener('pointerdown', () => {
+        if (!firstGestureFsDone) {
+          firstGestureFsDone = true;
+          enterImmersiveFullscreen();
+        }
+      }, { passive: true });
 
       window.addEventListener('load', () => {
         handleResize();
