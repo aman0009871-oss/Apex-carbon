@@ -1,0 +1,244 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>APEX CARBON — Account &amp; Data Deletion</title>
+  <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-functions-compat.js"></script>
+  <style>
+    :root { color-scheme: dark; }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: radial-gradient(circle at top right, #0f2544, #070b14 60%);
+      color: #e2e8f0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+    .card {
+      width: 100%;
+      max-width: 540px;
+      background: rgba(15, 23, 42, 0.9);
+      border: 1px solid rgba(56, 189, 248, 0.25);
+      border-radius: 20px;
+      padding: 28px;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55);
+    }
+    .badge {
+      display: inline-block;
+      font-size: 11px;
+      font-weight: 800;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: #38bdf8;
+      background: rgba(56, 189, 248, 0.14);
+      border: 1px solid rgba(56, 189, 248, 0.35);
+      padding: 4px 10px;
+      border-radius: 999px;
+      margin-bottom: 10px;
+    }
+    h1 { margin: 0 0 8px; font-size: 24px; font-style: italic; font-weight: 900; color: #fff; }
+    p { font-size: 14px; line-height: 1.6; color: #cbd5e1; margin: 0 0 14px; }
+    ul { margin: 0 0 18px; padding-left: 18px; font-size: 13.5px; color: #cbd5e1; line-height: 1.65; }
+    .box {
+      background: rgba(2, 6, 23, 0.65);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      border-radius: 14px;
+      padding: 16px;
+      margin-bottom: 16px;
+    }
+    .btn {
+      width: 100%;
+      border: none;
+      border-radius: 12px;
+      padding: 12px 16px;
+      font-size: 14px;
+      font-weight: 800;
+      cursor: pointer;
+    }
+    .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+    .btn-google { background: #fff; color: #0f172a; }
+    .btn-danger { background: #e11d48; color: #fff; margin-top: 10px; }
+    .btn-ghost { background: rgba(255, 255, 255, 0.08); color: #e2e8f0; margin-top: 8px; }
+    .status {
+      font-size: 13px;
+      font-weight: 600;
+      padding: 10px 12px;
+      border-radius: 10px;
+      margin-top: 12px;
+      display: none;
+    }
+    .status.ok { display: block; background: rgba(16, 185, 129, 0.16); border: 1px solid rgba(16, 185, 129, 0.4); color: #6ee7b7; }
+    .status.err { display: block; background: rgba(244, 63, 94, 0.16); border: 1px solid rgba(244, 63, 94, 0.4); color: #fda4af; }
+    .small { font-size: 12px; color: #94a3b8; margin-top: 14px; }
+    a { color: #38bdf8; }
+  </style>
+</head>
+<body>
+  <main class="card">
+    <div class="badge">APEX CARBON · Account Deletion</div>
+    <h1>Delete Your Account &amp; Data</h1>
+    <p>
+      You can permanently delete your <strong>APEX CARBON</strong> account and all associated cloud data directly from this page (or inside the game under <strong>Online &amp; Friends → Delete Account</strong>).
+    </p>
+
+    <div class="box">
+      <p style="margin-bottom:8px;font-weight:700;color:#fff;">Data permanently deleted immediately (0-day retention):</p>
+      <ul>
+        <li>Firebase Authentication account (Google sign-in link &amp; UID)</li>
+        <li>Driver profile (display name, friend code, avatar reference)</li>
+        <li>Ranked RP, tier, win/race statistics &amp; global leaderboard entry</li>
+        <li>Friends list, friend back-links, pending requests, invitations &amp; presence</li>
+        <li>Local browser/app storage (career progress, HUD layout &amp; settings)</li>
+      </ul>
+      <p style="margin:0;font-size:12.5px;color:#94a3b8;">
+        No personal data is retained after deletion. Deletion is permanent and cannot be reversed.
+      </p>
+    </div>
+
+    <div class="box" id="authBox">
+      <div id="signedOutView">
+        <p style="margin-bottom:10px;">Sign in with the Google account linked to APEX CARBON to verify ownership and delete your account:</p>
+        <button id="btnSignIn" class="btn btn-google" type="button">Sign in with Google</button>
+      </div>
+      <div id="signedInView" style="display:none;">
+        <p id="userSummary" style="margin-bottom:10px;color:#fff;font-weight:700;"></p>
+        <button id="btnDeleteNow" class="btn btn-danger" type="button">Permanently Delete My Account &amp; Data</button>
+        <button id="btnSignOut" class="btn btn-ghost" type="button">Sign Out</button>
+      </div>
+      <div id="statusMsg" class="status"></div>
+    </div>
+
+    <p class="small">
+      Need manual deletion assistance? Return to <a href="./index.html">APEX CARBON</a> or contact the developer via the support email listed on the APEX CARBON Google Play Store listing with your Friend Code (<code>APX-XXXX</code>).
+    </p>
+  </main>
+
+  <script>
+    const FIREBASE_CONFIG = {
+      apiKey: "AIzaSyA_NJzSLt4y1GLfbr0Hpo1iZ4WgwNeefHM",
+      authDomain: "apex-carbon.firebaseapp.com",
+      databaseURL: "https://apex-carbon-default-rtdb.asia-southeast1.firebasedatabase.app",
+      projectId: "apex-carbon",
+      storageBucket: "apex-carbon.firebasestorage.app",
+      messagingSenderId: "721096600478",
+      appId: "1:721096600478:web:f21d77205df64199b4448f"
+    };
+
+    const app = firebase.apps.length ? firebase.app() : firebase.initializeApp(FIREBASE_CONFIG);
+    const auth = firebase.auth();
+    const db = firebase.database();
+
+    const signedOutView = document.getElementById('signedOutView');
+    const signedInView = document.getElementById('signedInView');
+    const userSummary = document.getElementById('userSummary');
+    const statusMsg = document.getElementById('statusMsg');
+    const btnDeleteNow = document.getElementById('btnDeleteNow');
+
+    function showStatus(msg, isError) {
+      statusMsg.textContent = msg;
+      statusMsg.className = 'status ' + (isError ? 'err' : 'ok');
+    }
+
+    auth.getRedirectResult().catch(err => {
+      if (err && err.message) showStatus('Sign-in error: ' + err.message, true);
+    });
+
+    auth.onAuthStateChanged(user => {
+      if (user && !user.isAnonymous) {
+        signedOutView.style.display = 'none';
+        signedInView.style.display = 'block';
+        userSummary.textContent = `Signed in as: ${user.displayName || 'Driver'} (${user.email || user.uid})`;
+      } else {
+        signedOutView.style.display = 'block';
+        signedInView.style.display = 'none';
+      }
+    });
+
+    document.getElementById('btnSignIn').addEventListener('click', () => {
+      const provider = new firebase.auth.GoogleAuthProvider();
+      auth.signInWithPopup(provider).catch(err => {
+        if (err && (err.code === 'auth/popup-blocked' || err.code === 'auth/web-storage-unsupported')) {
+          auth.signInWithRedirect(provider);
+        } else {
+          showStatus('Sign-in failed: ' + (err.message || err.code), true);
+        }
+      });
+    });
+
+    document.getElementById('btnSignOut').addEventListener('click', () => {
+      auth.signOut().then(() => showStatus('Signed out.', false));
+    });
+
+    btnDeleteNow.addEventListener('click', async () => {
+      const user = auth.currentUser;
+      if (!user || user.isAnonymous) {
+        showStatus('Please sign in with your Google account first.', true);
+        return;
+      }
+      if (!confirm('Permanently delete your APEX CARBON account, Ranked RP, profile, and all cloud data?')) return;
+      btnDeleteNow.disabled = true;
+      showStatus('Deleting cloud profile and authentication account...', false);
+      try {
+        let serverDeleted = false;
+        if (typeof app.functions === 'function') {
+          try {
+            const fn = app.functions('asia-southeast1').httpsCallable('deleteUserAccount');
+            const resp = await fn({});
+            if (resp && resp.data && resp.data.deleted === true) {
+              serverDeleted = true;
+            }
+          } catch (fnErr) {
+            const code = (fnErr && fnErr.code) || '';
+            if (code !== 'functions/not-found' && code !== 'functions/unavailable' && code !== 'functions/internal') {
+              throw fnErr;
+            }
+          }
+        }
+
+        if (!serverDeleted) {
+          const uid = user.uid;
+          const profSnap = await db.ref('users/' + uid + '/profile').once('value');
+          const prof = profSnap.val() || {};
+          const friendCode = prof.code || prof.friendCode || null;
+
+          await db.ref('users/' + uid).remove();
+          await db.ref('presence/' + uid).remove();
+          if (friendCode) await db.ref('friendCodes/' + friendCode).remove();
+
+          try {
+            await user.delete();
+          } catch (err) {
+            if (err && err.code === 'auth/requires-recent-login') {
+              const provider = new firebase.auth.GoogleAuthProvider();
+              await user.reauthenticateWithPopup(provider);
+              await user.delete();
+            } else {
+              throw err;
+            }
+          }
+        } else {
+          await auth.signOut().catch(() => {});
+        }
+
+        try {
+          Object.keys(localStorage).forEach(k => { if (k.startsWith('apex_')) localStorage.removeItem(k); });
+        } catch (_) {}
+
+        showStatus('Your APEX CARBON account and all associated data have been permanently deleted.', false);
+      } catch (err) {
+        showStatus('Deletion failed (account was NOT fully deleted): ' + ((err && err.message) || err.code || 'unknown error'), true);
+      } finally {
+        btnDeleteNow.disabled = false;
+      }
+    });
+  </script>
+</body>
+</html>

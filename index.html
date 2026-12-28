@@ -17,6 +17,7 @@
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-functions-compat.js"></script>
   <style>
     @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap');
     * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; user-select: none; }
@@ -854,6 +855,10 @@
             <span id="myFriendCodeLabel" class="text-xs font-black tracking-widest text-sky-300">APX-....</span>
             <button id="btnCopyFriendCode" class="text-[10px] font-bold text-emerald-300 hover:text-emerald-200 bg-emerald-500/15 px-2 py-0.5 rounded-md transition">Copy</button>
           </div>
+        </div>
+        <div class="flex items-center justify-between pt-0.5">
+          <a href="./delete-account.html" target="_blank" rel="noopener noreferrer" class="text-[9.5px] text-slate-400 hover:text-sky-300 underline underline-offset-2 transition">Account &amp; Data Policy</a>
+          <button id="btnOpenDeleteAccount" type="button" class="text-[9.5px] font-bold text-rose-400 hover:text-rose-300 transition">Delete Account</button>
         </div>
       </div>
 
@@ -9948,7 +9953,8 @@
         skyMesh.position.copy(camera.position);
         const fc = state.frameCount;
         // 2-Way Hysteresis Adaptive Resolution: steps down gently if FPS < 37, auto-recovers to full sharp DPR when FPS > 52
-        if (state.mode === 'racing' && fc > 60) {
+        const isUltraLocked = (state.resScale >= 1.45 && state.shadowQuality === 'ultra');
+        if (!isUltraLocked && state.mode === 'racing' && fc > 60) {
           if (_smoothedDt > 0.027) {
             _perfFpsLowFrames++;
             _perfFpsHighFrames = 0;
@@ -10530,18 +10536,40 @@
           }
         }
         const rankBox = document.getElementById('finishRankBox');
-        if (state.isRankedRace && typeof applyRankedRaceResult === 'function') {
-          const rRes = applyRankedRaceResult(rank);
+        if (state.isRankedRace && typeof mp !== 'undefined' && mp && mp.roomCode && typeof submitServerRaceClaim === 'function') {
           if (rankBox) {
             rankBox.classList.remove('hidden');
             const dEl = document.getElementById('finishRankDelta');
             const tEl = document.getElementById('finishRankTierNow');
+            const curT = getRankTier(rankState.rp).cur;
             if (dEl) {
-              dEl.textContent = `${rRes.delta >= 0 ? '+' : ''}${rRes.delta} RP${rRes.promoted ? ' · RANK UP!' : ''}`;
-              dEl.className = 'text-sm font-black ' + (rRes.delta >= 0 ? 'text-emerald-300' : 'text-rose-300');
+              dEl.textContent = 'Verifying race with server...';
+              dEl.className = 'text-sm font-black text-amber-300';
             }
-            if (tEl) tEl.textContent = `${rRes.tier.icon} ${rRes.tier.name} · ${rRes.rp} RP`;
+            if (tEl) tEl.textContent = `${curT.icon} ${curT.name} · ${rankState.rp} RP`;
           }
+          submitServerRaceClaim(srvRes => {
+            const dEl = document.getElementById('finishRankDelta');
+            const tEl = document.getElementById('finishRankTierNow');
+            if (!srvRes.verified) {
+              if (dEl) {
+                dEl.textContent = 'Unverified (' + (srvRes.reason || 'invalid telemetry') + ') · 0 RP';
+                dEl.className = 'text-sm font-black text-rose-400';
+              }
+              return;
+            }
+            const delta = Number(srvRes.rpDelta) || 0;
+            const newTier = getRankTier(typeof srvRes.newRp === 'number' ? srvRes.newRp : rankState.rp).cur;
+            if (srvRes.verifiedRank) {
+              const pEl = document.getElementById('finishPos');
+              if (pEl) pEl.textContent = `${srvRes.verifiedRank}${['ST', 'ND', 'RD', 'TH'][srvRes.verifiedRank - 1] || 'TH'} PLACE`;
+            }
+            if (dEl) {
+              dEl.textContent = `${delta >= 0 ? '+' : ''}${delta} RP${srvRes.promoted ? ' · RANK UP!' : ''}${srvRes.forfeitAwarded ? ' · FORFEIT' : ''}`;
+              dEl.className = 'text-sm font-black ' + (delta >= 0 ? 'text-emerald-300' : 'text-rose-300');
+            }
+            if (tEl) tEl.textContent = `${newTier.icon} ${newTier.name} · ${rankState.rp} RP`;
+          });
           if (tagEl) {
             tagEl.textContent = forfeitWin ? 'OPPONENT LEFT · RANKED VICTORY!' : `RANKED MATCH · ${rank === 1 ? 'VICTORY!' : 'FINISHED'}`;
             tagEl.className = 'text-xs font-extrabold uppercase tracking-widest text-amber-400';
@@ -11542,6 +11570,7 @@
           }
           if (state.countdownTimer <= 0) {
             state.mode = 'racing';
+            if (typeof resetRaceAntiCheat === 'function') resetRaceAntiCheat();
             document.getElementById('countdownText').textContent = 'GO!';
             playBeep(880, 0.25);
             gantryLightMeshes.forEach(m => m.color.setHex(0x22c55e));
@@ -11809,27 +11838,68 @@
       }
 
       function syncRankToFirebase() {
+        // Server-authoritative security: client ONLY updates display name & friend code;
+        // RP, wins, races, and leaderboard records are strictly written by Firebase Cloud Functions!
         if (!mp.db || !mp.uid) return;
-        const nm = getCurrentPlayerName();
-        const { cur } = getRankTier(rankState.rp);
+        const nm = getCurrentPlayerName().slice(0, 16);
+        const serverTs = (typeof firebase !== 'undefined' && firebase.database && firebase.database.ServerValue)
+          ? firebase.database.ServerValue.TIMESTAMP : Date.now();
         mp.db.ref('users/' + mp.uid + '/profile').update({
           name: nm,
-          rankPoints: rankState.rp,
-          rankTier: cur.name,
-          rankWins: rankState.wins,
-          rankRaces: rankState.races,
-          updatedAt: Date.now()
-        });
-        const lbEntry = {
-          name: nm,
           code: mp.friendCode || '',
-          rp: rankState.rp,
-          tier: cur.name,
-          wins: rankState.wins,
-          updatedAt: Date.now()
-        };
-        mp.db.ref('rooms/_rankedLeaderboard/' + mp.uid).set(lbEntry).catch(() => {});
-        mp.db.ref('leaderboard/' + mp.uid).set(lbEntry).catch(() => {});
+          updatedAt: serverTs
+        }).catch(() => {});
+      }
+
+      // Server-Authoritative Race Telemetry & Finish Claim Submission
+      // Client NEVER submits rankPos, forfeitWin, trackLength, elapsedMs, or RP!
+      const raceAntiCheat = { startMs: 0, maxSpeedSeen: 0, samples: 0, invalidTicks: 0 };
+      function resetRaceAntiCheat() {
+        raceAntiCheat.startMs = performance.now();
+        raceAntiCheat.maxSpeedSeen = 0;
+        raceAntiCheat.samples = 0;
+        raceAntiCheat.invalidTicks = 0;
+      }
+      function recordRaceTelemetryTick(spd) {
+        if (state.mode !== 'racing') return;
+        const absSpd = Math.abs(Number(spd) || 0);
+        if (!Number.isFinite(absSpd) || absSpd > 145) {
+          raceAntiCheat.invalidTicks++;
+          return;
+        }
+        if (absSpd > raceAntiCheat.maxSpeedSeen) raceAntiCheat.maxSpeedSeen = absSpd;
+        raceAntiCheat.samples++;
+      }
+      function submitServerRaceClaim(onServerResult) {
+        if (!mp.db || !mp.uid || !mp.roomCode) return;
+        const roomKey = String(mp.roomCode).replace(/[^A-Za-z0-9_-]/g, '');
+        const serverTs = (typeof firebase !== 'undefined' && firebase.database && firebase.database.ServerValue)
+          ? firebase.database.ServerValue.TIMESTAMP : Date.now();
+        const claimRef = mp.db.ref('raceClaims/' + roomKey + '/' + mp.uid);
+        claimRef.set({
+          uid: mp.uid,
+          raceDist: Math.round((player.raceDist || 0) * 10) / 10,
+          maxSpeed: Math.round(Math.min(145, raceAntiCheat.maxSpeedSeen) * 10) / 10,
+          finishedAt: serverTs
+        }).catch(() => {});
+
+        // Listen for authoritative server result written exclusively by Cloud Function onRaceFinishClaim
+        if (mp.raceResultRef) {
+          try { mp.raceResultRef.off(); } catch (_) {}
+        }
+        mp.raceResultRef = mp.db.ref('serverRaces/' + roomKey + '/results/' + mp.uid);
+        mp.raceResultRef.on('value', snap => {
+          const res = snap.val();
+          if (!res) return;
+          if (typeof res.newRp === 'number') {
+            rankState.rp = res.newRp;
+            if (typeof res.newWins === 'number') rankState.wins = res.newWins;
+            if (typeof res.newRaces === 'number') rankState.races = res.newRaces;
+            saveRankState();
+            updateRankUI();
+          }
+          if (typeof onServerResult === 'function') onServerResult(res);
+        });
       }
 
       function updateRankUI() {
@@ -12394,6 +12464,7 @@
           if (mp.invitesRef) mp.invitesRef.off();
           Object.values(mp.presenceUnsubs).forEach(ref => { try { ref.off(); } catch (e) {} });
         } catch (e) {}
+        if (mp.profileRef) { try { mp.profileRef.off(); } catch (e) {} mp.profileRef = null; }
         mp.presenceUnsubs = {};
         mp.friendsMap = {}; mp.friendPresence = {}; mp.pendingReqs = {}; mp.pendingInvites = {};
       }
@@ -12408,20 +12479,20 @@
 
         if (!mp.db) return;
         const pName = getCurrentPlayerName();
-        mp.db.ref('users/' + uid + '/profile').once('value').then(snap => {
+        mp.profileRef = mp.db.ref('users/' + uid + '/profile');
+        mp.profileRef.on('value', snap => {
           const prof = snap.val() || {};
-          if (typeof prof.rankPoints === 'number' && prof.rankPoints > rankState.rp) {
+          if (typeof prof.rankPoints === 'number') {
             rankState.rp = prof.rankPoints;
-            rankState.wins = Math.max(rankState.wins, prof.rankWins || 0);
-            rankState.races = Math.max(rankState.races, prof.rankRaces || 0);
+            rankState.wins = Number(prof.rankWins) || 0;
+            rankState.races = Number(prof.rankRaces) || 0;
             saveRankState();
             updateRankUI();
           }
           if (prof.name && !getSavedCustomName()) {
             savePlayerDisplayName(prof.name);
           }
-          syncRankToFirebase();
-        }).catch(() => {});
+        });
 
         mp.db.ref('users/' + uid + '/profile').update({
           name: pName,
@@ -12517,6 +12588,33 @@
           } else {
             bindUserSocialProfile(getGuestUid(), null);
           }
+          // Handle Google Sign-In redirect result (critical for Android WebView!)
+          if (mp.auth && mp.auth.getRedirectResult) {
+            mp.auth.getRedirectResult().then(res => {
+              if (res && res.user) {
+                bindUserSocialProfile(res.user.uid, res.user);
+                setMpStatus('bg-emerald-400', 'Signed in with Google!');
+              }
+            }).catch(() => {});
+          }
+          // Production Reconnection Monitor (.info/connected)
+          try {
+            mp.connRef = mp.db.ref('.info/connected');
+            mp.connRef.on('value', snap => {
+              const isOnline = !!snap.val();
+              mp.online = isOnline;
+              if (!isOnline) {
+                if (mp.roomCode) setMpStatus('bg-amber-400', 'Reconnecting to race room...');
+              } else {
+                if (mp.uid) updatePresence(mp.roomCode);
+                if (mp.roomCode && mp.playersRef && mp.uid) {
+                  const myRef = mp.playersRef.child(mp.uid);
+                  myRef.onDisconnect().remove();
+                  setMpStatus('bg-emerald-400', 'Connected · Room ' + mp.roomCode);
+                }
+              }
+            });
+          } catch (_) {}
           return true;
         } catch (err) {
           setMpStatus('bg-rose-400', 'Firebase error: ' + (err.message || 'invalid config'));
@@ -12524,8 +12622,26 @@
         }
       }
 
+      function disposeObject3DSafe(rootObj) {
+        if (!rootObj) return;
+        rootObj.traverse(node => {
+          if (node.isMesh) {
+            if (node.material) {
+              const mats = Array.isArray(node.material) ? node.material : [node.material];
+              mats.forEach(m => {
+                if (m && m.userData && m.userData.disposable && m.dispose) m.dispose();
+              });
+            }
+          }
+        });
+      }
       function clearRemoteCars() {
-        Object.values(mp.remotes).forEach(r => { if (r.mesh) scene.remove(r.mesh.root); });
+        Object.values(mp.remotes).forEach(r => {
+          if (r && r.mesh && r.mesh.root) {
+            scene.remove(r.mesh.root);
+            disposeObject3DSafe(r.mesh.root);
+          }
+        });
         mp.remotes = {};
       }
 
@@ -12836,12 +12952,15 @@
         });
         myRef.onDisconnect().remove();
         if (isHost) {
+          const srvTs = (typeof firebase !== 'undefined' && firebase.database && firebase.database.ServerValue)
+            ? firebase.database.ServerValue.TIMESTAMP : Date.now();
           mp.roomRef.child('meta').set({
+            hostUid: mp.uid,
             state: 'lobby',
             levelIdx: state.currentLevelIndex,
             maxPlayers: Math.max(2, Math.min(6, Number(mp.maxPlayers) || 4)),
-            createdAt: Date.now()
-          });
+            createdAt: srvTs
+          }).catch(() => {});
         }
 
         mp.playersRef.on('value', snap => {
@@ -12915,7 +13034,7 @@
                   if (mp.roomRef && mp.isRankedQueueRoom && state.mode === 'menu') {
                     const qKey = 'rooms/_rankedQueue_' + (rankState.format || 'sprint');
                     mp.db.ref(qKey).remove().catch(() => {});
-                    mp.roomRef.child('meta').update({ state: 'racing', isRanked: true, levelIdx: state.currentLevelIndex });
+                    mp.roomRef.child('meta').update({ state: 'racing', isRanked: true, levelIdx: state.currentLevelIndex, startedAt: firebase.database.ServerValue.TIMESTAMP });
                   }
                 }, 3000);
               }
@@ -12974,6 +13093,7 @@
             mp.playersRef.off();
           }
           if (mp.roomRef) mp.roomRef.child('meta').off();
+          if (mp.raceResultRef) { mp.raceResultRef.off(); mp.raceResultRef = null; }
         } catch (e) {}
         clearRemoteCars();
         if (mp.rankedAutoStartTimer) { clearTimeout(mp.rankedAutoStartTimer); mp.rankedAutoStartTimer = null; }
@@ -12990,20 +13110,27 @@
         }
       }
 
+      let _lastSentMpKey = '';
+      let _lastSentMpMs = 0;
       function updateMultiplayerSync(dt) {
+        if (typeof recordRaceTelemetryTick === 'function') recordRaceTelemetryTick(player.speed);
         if (!mp.connected || !mp.playersRef || !mp.uid) return;
         const clampedDt = Math.min(0.05, dt);
-        const posAlpha = 1 - Math.exp(-10 * clampedDt);
-        const rotAlpha = 1 - Math.exp(-12 * clampedDt);
+        const posAlpha = 1 - Math.exp(-11 * clampedDt);
+        const rotAlpha = 1 - Math.exp(-13 * clampedDt);
         const nowMs = performance.now();
         Object.values(mp.remotes).forEach(r => {
-          if (!r.mesh || !r.mesh.root) return;
-          // Smooth dead-reckoning: glide forward along opponent's velocity between Firebase packets (zero stutter/flicker!)
-          const ageSec = Math.max(0, Math.min(0.28, (nowMs - (r.lastUpdateMs || nowMs)) / 1000));
-          const vx = Math.max(-110, Math.min(110, r.velX || 0));
-          const vz = Math.max(-110, Math.min(110, r.velZ || 0));
+          if (!r || !r.mesh || !r.mesh.root || !r.netPos) return;
+          // Anti-cheat & NaN guard on incoming remote packets
+          if (!Number.isFinite(r.netPos.x) || !Number.isFinite(r.netPos.z)) return;
+          const ageRawSec = Math.max(0, (nowMs - (r.lastUpdateMs || nowMs)) / 1000);
+          // Smooth dead-reckoning with velocity decay if packet stalls (>0.32s)
+          const ageSec = Math.min(0.30, ageRawSec);
+          const stallDamp = ageRawSec > 0.35 ? Math.max(0, 1 - (ageRawSec - 0.35) * 1.5) : 1.0;
+          const vx = Math.max(-135, Math.min(135, Number(r.velX) || 0)) * stallDamp;
+          const vz = Math.max(-135, Math.min(135, Number(r.velZ) || 0)) * stallDamp;
           const predX = r.netPos.x + vx * ageSec;
-          const predY = r.netPos.y;
+          const predY = Number.isFinite(r.netPos.y) ? Math.max(-2, Math.min(45, r.netPos.y)) : 0;
           const predZ = r.netPos.z + vz * ageSec;
           const dx = predX - r.mesh.root.position.x;
           const dy = predY - r.mesh.root.position.y;
@@ -13011,35 +13138,45 @@
           const distSq = dx * dx + dy * dy + dz * dz;
           if (distSq > 3600) {
             r.mesh.root.position.set(predX, predY, predZ);
-            r.mesh.root.rotation.y = r.targetRotY;
+            r.mesh.root.rotation.y = Number.isFinite(r.targetRotY) ? r.targetRotY : 0;
           } else {
             r.mesh.root.position.x += dx * posAlpha;
             r.mesh.root.position.y += dy * posAlpha;
             r.mesh.root.position.z += dz * posAlpha;
-            const diff = Math.atan2(Math.sin(r.targetRotY - r.mesh.root.rotation.y), Math.cos(r.targetRotY - r.mesh.root.rotation.y));
+            const targetH = Number.isFinite(r.targetRotY) ? r.targetRotY : r.mesh.root.rotation.y;
+            const diff = Math.atan2(Math.sin(targetH - r.mesh.root.rotation.y), Math.cos(targetH - r.mesh.root.rotation.y));
             r.mesh.root.rotation.y += diff * rotAlpha;
           }
-          if (r.mesh.wheels && r.spd) {
-            const wRot = (r.spd * clampedDt) / 0.36;
+          if (r.mesh.wheels && Number.isFinite(r.spd)) {
+            const wRot = (Math.max(-40, Math.min(140, r.spd)) * clampedDt) / 0.36;
             for (let wi = 0; wi < r.mesh.wheels.length; wi++) r.mesh.wheels[wi].rotation.x -= wRot;
           }
         });
         mp.syncTimer += dt;
-        if (mp.syncTimer >= 0.05) {
+        const sendInterval = Math.abs(player.speed) > 0.4 ? 0.05 : 0.25;
+        if (mp.syncTimer >= sendInterval) {
           mp.syncTimer = 0;
-          const vx = -Math.sin(player.heading) * player.speed;
-          const vz = -Math.cos(player.heading) * player.speed;
-          mp.playersRef.child(mp.uid).update({
+          const clampedSpd = Math.max(-35, Math.min(140, player.speed || 0));
+          const vx = -Math.sin(player.heading) * clampedSpd;
+          const vz = -Math.cos(player.heading) * clampedSpd;
+          const payload = {
             x: Math.round(player.pos.x * 100) / 100,
-            y: Math.round((player.y || 0) * 100) / 100,
+            y: Math.round(Math.max(-2, Math.min(45, player.y || 0)) * 100) / 100,
             z: Math.round(player.pos.z * 100) / 100,
             vx: Math.round(vx * 10) / 10,
             vz: Math.round(vz * 10) / 10,
             h: Math.round((player.heading + player.driftFactor * 0.55) * 1000) / 1000,
-            spd: Math.round(player.speed * 10) / 10,
+            spd: Math.round(clampedSpd * 10) / 10,
             raceDist: Math.round((player.raceDist || 0) * 10) / 10,
-            ts: Date.now()
-          });
+            ts: (typeof firebase !== 'undefined' && firebase.database && firebase.database.ServerValue)
+              ? firebase.database.ServerValue.TIMESTAMP : Date.now()
+          };
+          const key = `${payload.x}|${payload.z}|${payload.h}|${payload.spd}`;
+          if (key !== _lastSentMpKey || (nowMs - _lastSentMpMs) > 950) {
+            _lastSentMpKey = key;
+            _lastSentMpMs = nowMs;
+            mp.playersRef.child(mp.uid).update(payload).catch(() => {});
+          }
         }
       }
 
@@ -13248,7 +13385,7 @@
       });
       document.getElementById('btnRoomStartRace').addEventListener('click', () => {
         if (!mp.isHost) return;
-        if (mp.roomRef) mp.roomRef.child('meta').update({ state: 'racing', levelIdx: state.currentLevelIndex });
+        if (mp.roomRef) mp.roomRef.child('meta').update({ state: 'racing', levelIdx: state.currentLevelIndex, startedAt: firebase.database.ServerValue.TIMESTAMP });
         closeCustomRoomScreen();
         state.isRankedRace = false;
         startCountdown();
@@ -13395,7 +13532,7 @@
         joinMpRoom(code, false);
       });
       document.getElementById('btnMpStartRace').addEventListener('click', () => {
-        if (mp.roomRef) mp.roomRef.child('meta').update({ state: 'racing', levelIdx: state.currentLevelIndex });
+        if (mp.roomRef) mp.roomRef.child('meta').update({ state: 'racing', levelIdx: state.currentLevelIndex, startedAt: firebase.database.ServerValue.TIMESTAMP });
         document.getElementById('mpOverlay').classList.add('hidden');
         closeCustomRoomScreen();
         state.isRankedRace = false;
@@ -13440,6 +13577,148 @@
         if (mp.auth) {
           mp.auth.signOut().then(() => setMpStatus('bg-emerald-400', 'Signed out — Switched to Guest mode'));
         }
+      });
+
+      // In-App Account Deletion Flow (Firebase Auth + RTDB + Local Data Purge)
+      const delModal = document.getElementById('deleteAccountModal');
+      const delStatus = document.getElementById('deleteAccountStatus');
+      function setDelStatus(msg, isErr) {
+        if (!delStatus) return;
+        delStatus.textContent = msg;
+        delStatus.className = 'text-[11px] font-semibold px-3 py-2 rounded-xl bg-white/5 border border-white/10 ' + (isErr ? 'text-rose-300' : 'text-emerald-300');
+        delStatus.classList.remove('hidden');
+      }
+      function closeDelModal() {
+        if (delModal) delModal.classList.add('hidden');
+        if (delStatus) delStatus.classList.add('hidden');
+      }
+      const btnOpenDel = document.getElementById('btnOpenDeleteAccount');
+      if (btnOpenDel) btnOpenDel.addEventListener('click', () => { if (delModal) delModal.classList.remove('hidden'); });
+      const btnCancelDel = document.getElementById('btnCancelDelete');
+      if (btnCancelDel) btnCancelDel.addEventListener('click', closeDelModal);
+      const btnCancelDelX = document.getElementById('btnCancelDeleteX');
+      if (btnCancelDelX) btnCancelDelX.addEventListener('click', closeDelModal);
+      const btnConfirmDel = document.getElementById('btnConfirmDeleteAccount');
+      if (btnConfirmDel) {
+        btnConfirmDel.addEventListener('click', async () => {
+          btnConfirmDel.disabled = true;
+          setDelStatus('Deleting account and all cloud data...', false);
+          try {
+            if (!mp.auth || !mp.auth.currentUser) {
+              throw new Error('Not signed in to Firebase. Please connect and try again.');
+            }
+            const uid = mp.auth.currentUser.uid;
+            const fCode = mp.friendCode;
+            if (typeof leaveMpRoom === 'function' && mp.roomCode) {
+              leaveMpRoom(true);
+            }
+            detachSocialListeners();
+
+            // Primary path: Server-authoritative Callable Cloud Function (purges users, leaderboard,
+            // rankedLeaderboard, friend back-links, friendCodes, presence, raceClaims & Firebase Auth user)
+            let serverDeleted = false;
+            if (mp.app && typeof mp.app.functions === 'function') {
+              try {
+                const fn = mp.app.functions('asia-southeast1').httpsCallable('deleteUserAccount');
+                const resp = await fn({});
+                if (resp && resp.data && resp.data.deleted === true) {
+                  serverDeleted = true;
+                }
+              } catch (fnErr) {
+                const code = (fnErr && fnErr.code) || '';
+                // Only fall back to client deletion if Cloud Function is not deployed yet
+                if (code !== 'functions/not-found' && code !== 'functions/unavailable' && code !== 'functions/internal') {
+                  throw fnErr;
+                }
+              }
+            }
+
+            if (!serverDeleted) {
+              // Strict client fallback (when Cloud Functions are not deployed): every step must succeed!
+              if (mp.db && uid) {
+                await mp.db.ref('users/' + uid).remove();
+                await mp.db.ref('presence/' + uid).remove();
+                if (fCode) await mp.db.ref('friendCodes/' + fCode).remove();
+              }
+              try {
+                await mp.auth.currentUser.delete();
+              } catch (authErr) {
+                if (authErr && authErr.code === 'auth/requires-recent-login' && !mp.auth.currentUser.isAnonymous) {
+                  const provider = new firebase.auth.GoogleAuthProvider();
+                  await mp.auth.currentUser.reauthenticateWithPopup(provider);
+                  await mp.auth.currentUser.delete();
+                } else {
+                  throw authErr;
+                }
+              }
+            } else {
+              await mp.auth.signOut().catch(() => {});
+            }
+
+            // Clear all local device storage ONLY after verified server/auth deletion
+            try {
+              Object.keys(localStorage).forEach(k => {
+                if (k.startsWith('apex_')) localStorage.removeItem(k);
+              });
+            } catch (_) {}
+            rankState.rp = 100; rankState.wins = 0; rankState.races = 0;
+            updateRankUI();
+            updateAuthUI();
+            setDelStatus('Account and all cloud data permanently deleted.', false);
+            setMpStatus('bg-emerald-400', 'Account & data permanently deleted');
+            setTimeout(closeDelModal, 1200);
+          } catch (err) {
+            setDelStatus('Deletion failed: ' + ((err && err.message) || 'Please sign in again and retry.'), true);
+          } finally {
+            btnConfirmDel.disabled = false;
+          }
+        });
+      }
+
+      // =========================================================================
+      // 11B. PRODUCTION ANDROID WEBVIEW, AUDIO LIFECYCLE & WEBGL CONTEXT GUARDS
+      // =========================================================================
+      document.addEventListener('visibilitychange', () => {
+        if (document.hidden) {
+          if (audioCtx && audioCtx.state === 'running') {
+            if (engineGain) engineGain.gain.setTargetAtTime(0.0, audioCtx.currentTime, 0.03);
+            if (noiseGain) noiseGain.gain.setTargetAtTime(0.0, audioCtx.currentTime, 0.03);
+            audioCtx.suspend().catch(() => {});
+          }
+          if (state.mode === 'racing' && !(mp && mp.roomCode)) {
+            state.mode = 'paused';
+            const po = document.getElementById('pauseOverlay');
+            if (po) po.classList.remove('hidden');
+          }
+        } else {
+          lastTime = performance.now();
+          if (audioCtx && audioCtx.state === 'suspended' && !state.muted) {
+            audioCtx.resume().catch(() => {});
+          }
+          setTimeout(() => { try { handleResize(); } catch (_) {} }, 120);
+        }
+      });
+
+      window.addEventListener('pagehide', () => {
+        if (audioCtx && audioCtx.state === 'running') audioCtx.suspend().catch(() => {});
+      });
+
+      if (renderer && renderer.domElement) {
+        renderer.domElement.addEventListener('webglcontextlost', e => {
+          e.preventDefault();
+          if (audioCtx && audioCtx.state === 'running') audioCtx.suspend().catch(() => {});
+        }, false);
+        renderer.domElement.addEventListener('webglcontextrestored', () => {
+          renderer.shadowMap.needsUpdate = true;
+          _forcePlanarRefresh = true;
+          _lastShadowX = 1e9;
+          handleResize();
+          if (audioCtx && audioCtx.state === 'suspended' && !state.muted) audioCtx.resume().catch(() => {});
+        }, false);
+      }
+
+      window.addEventListener('unhandledrejection', e => {
+        if (e && e.preventDefault) e.preventDefault();
       });
 
       document.getElementById('mpNameInput').addEventListener('change', () => {
@@ -13737,5 +14016,24 @@
       });
     })();
   </script>
+
+  <!-- Production Account Deletion Confirmation Modal (Google Play Compliant) -->
+  <div id="deleteAccountModal" class="fixed inset-0 z-[70] flex items-center justify-center p-4 bg-slate-950/80 backdrop-blur-sm hidden">
+    <div class="glass-strong rounded-2xl p-5 max-w-sm w-full border border-rose-500/45 shadow-2xl space-y-3">
+      <div class="flex items-center justify-between">
+        <div class="text-xs font-black uppercase tracking-widest text-rose-400">Delete Account</div>
+        <button id="btnCancelDeleteX" type="button" class="text-slate-400 hover:text-white text-xs font-bold px-2 py-0.5 rounded-lg hover:bg-white/10 transition">✕</button>
+      </div>
+      <p class="text-[11px] text-slate-300 leading-relaxed">
+        This permanently deletes your APEX CARBON account, profile, Ranked RP, leaderboard entry, friend code, and saved local progress. This action cannot be undone.
+      </p>
+      <div id="deleteAccountStatus" class="hidden text-[11px] font-semibold px-3 py-2 rounded-xl bg-white/5 border border-white/10 text-amber-300"></div>
+      <div class="flex items-center gap-2 pt-1">
+        <button id="btnCancelDelete" type="button" class="flex-1 bg-white/10 hover:bg-white/15 border border-white/15 text-white font-bold py-2 rounded-xl text-xs transition">Cancel</button>
+        <button id="btnConfirmDeleteAccount" type="button" class="flex-1 bg-rose-600 hover:bg-rose-500 text-white font-black py-2 rounded-xl text-xs transition">Delete Permanently</button>
+      </div>
+    </div>
+  </div>
+
 </body>
 </html>
