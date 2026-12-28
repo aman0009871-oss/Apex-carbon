@@ -381,10 +381,9 @@
 
       <div>
         <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1">Draw Distance (LOD)</div>
-        <div class="grid grid-cols-4 gap-1">
-          <button data-lod="low" class="lod-btn bg-white/5 border border-white/10 text-slate-300 py-1 rounded-lg font-semibold text-[10px]">Low</button>
-          <button data-lod="med" class="lod-btn bg-white/5 border border-white/10 text-slate-300 py-1 rounded-lg font-semibold text-[10px]">Med</button>
-          <button data-lod="high" class="lod-btn bg-sky-500/25 border border-sky-400/70 text-sky-200 py-1 rounded-lg font-semibold text-[10px]">High</button>
+        <div class="grid grid-cols-3 gap-1">
+          <button data-lod="med" class="lod-btn bg-sky-500/25 border border-sky-400/70 text-sky-200 py-1 rounded-lg font-semibold text-[10px]">Med</button>
+          <button data-lod="high" class="lod-btn bg-white/5 border border-white/10 text-slate-300 py-1 rounded-lg font-semibold text-[10px]">High</button>
           <button data-lod="ultra" class="lod-btn bg-white/5 border border-white/10 text-slate-300 py-1 rounded-lg font-semibold text-[10px]">Ultra</button>
         </div>
       </div>
@@ -1227,12 +1226,12 @@
       // 1. CONFIGURATION, PAINTS & ATMOSPHERE PRESETS
       // =========================================================================
       const PAINTS = [
-        { name: 'Rosso Corsa', hex: '#6b0008', metalness: 0.62, roughness: 0.24 },
-        { name: 'Liquid Sapphire', hex: '#052473', metalness: 0.58, roughness: 0.20 },
-        { name: 'Acid Lime', hex: '#1f5e05', metalness: 0.52, roughness: 0.21 },
-        { name: 'Solar Amber', hex: '#7d2b00', metalness: 0.56, roughness: 0.20 },
-        { name: 'Titanium Silver', hex: '#424f61', metalness: 0.72, roughness: 0.19 },
-        { name: 'Rose Metallic', hex: '#660b36', metalness: 0.58, roughness: 0.21 }
+        { name: 'Rosso Corsa', hex: '#8c000c', metalness: 0.36, roughness: 0.24 },
+        { name: 'Liquid Sapphire', hex: '#062a85', metalness: 0.40, roughness: 0.21 },
+        { name: 'Acid Lime', hex: '#1e6b05', metalness: 0.36, roughness: 0.22 },
+        { name: 'Solar Amber', hex: '#943200', metalness: 0.38, roughness: 0.21 },
+        { name: 'Titanium Silver', hex: '#4b596d', metalness: 0.62, roughness: 0.20 },
+        { name: 'Rose Metallic', hex: '#750c3d', metalness: 0.38, roughness: 0.22 }
       ];
 
       const ENV_PRESETS = {
@@ -2334,10 +2333,11 @@
         c.width = 1024; c.height = 512;
         const ctx = c.getContext('2d');
         const skyGrad = ctx.createLinearGradient(0, 0, 0, 512);
-        skyGrad.addColorStop(0.0, preset.skyTop);
-        skyGrad.addColorStop(0.32, preset.skyMid);
-        skyGrad.addColorStop(0.485, preset.skyHor);
-        skyGrad.addColorStop(0.505, '#24304a');
+        // Neutral automotive studio sky dome so car paint keeps its exact deep color across all presets (no pink/magenta tint!)
+        skyGrad.addColorStop(0.0, '#101d36');
+        skyGrad.addColorStop(0.32, '#243b5e');
+        skyGrad.addColorStop(0.485, '#64748b');
+        skyGrad.addColorStop(0.505, '#1e293b');
         skyGrad.addColorStop(1.0, '#080c15');
         ctx.fillStyle = skyGrad;
         ctx.fillRect(0, 0, 1024, 512);
@@ -7672,17 +7672,17 @@
         carClone.updateMatrixWorld(true);
         bodyGroup.add(carClone);
 
-        // Deep rich showroom metallic clearcoat paint (zero milky wash, crisp specular depth)
+        // Deep true-color automotive basecoat + glossy clearcoat (identical rich color across all presets, zero pink shift)
         const baseColor = new THREE.Color(paintConfig.hex);
         const paintMat = new THREE.MeshPhysicalMaterial({
           color: baseColor,
-          emissive: baseColor.clone().multiplyScalar(0.012),
-          metalness: Math.min(0.72, Math.max(0.52, paintConfig.metalness || 0.62)),
-          roughness: Math.max(0.18, Math.min(0.26, paintConfig.roughness || 0.22)),
-          clearcoat: 0.80,
-          clearcoatRoughness: 0.065,
-          reflectivity: 0.90,
-          envMapIntensity: 0.90
+          emissive: baseColor.clone().multiplyScalar(0.015),
+          metalness: paintConfig.metalness !== undefined ? paintConfig.metalness : 0.38,
+          roughness: paintConfig.roughness !== undefined ? paintConfig.roughness : 0.23,
+          clearcoat: 0.84,
+          clearcoatRoughness: 0.06,
+          reflectivity: 0.85,
+          envMapIntensity: 0.58
         });
         const glassMat = new THREE.MeshPhysicalMaterial({
           color: 0x0a1322,
@@ -7714,11 +7714,11 @@
         const tireRubberMat = new THREE.MeshStandardMaterial({ color: 0x161922, metalness: 0.08, roughness: 0.78, envMapIntensity: 0.25 });
         const redDecoMat = new THREE.MeshStandardMaterial({ color: baseColor.clone(), metalness: 0.45, roughness: 0.26, envMapIntensity: 0.45 });
 
-        // Keep paint deep & saturated (balanced envMapIntensity prevents white sky washout)
-        paintMat.clearcoat = 0.80;
-        paintMat.clearcoatRoughness = 0.065;
-        paintMat.reflectivity = 0.90;
-        paintMat.envMapIntensity = 0.90;
+        // Keep paint deep & true-to-color across all graphics presets
+        paintMat.clearcoat = 0.84;
+        paintMat.clearcoatRoughness = 0.06;
+        paintMat.reflectivity = 0.85;
+        paintMat.envMapIntensity = 0.58;
 
         carClone.traverse(c => {
           if (!c.isMesh) return;
@@ -7943,10 +7943,10 @@
         if (!player.visual || !player.visual.paintMat) return;
         const pm = player.visual.paintMat;
         pm.envMap = state.dynReflEnabled ? cubeRenderTarget.texture : (currentEnvRT ? currentEnvRT.texture : null);
-        if ('clearcoat' in pm) pm.clearcoat = Math.min(0.88, Math.max(0.65, state.clearcoat || 0.82));
-        if ('clearcoatRoughness' in pm) pm.clearcoatRoughness = Math.max(0.055, Math.min(0.12, state.clearcoatRoughness || 0.065));
-        if ('envMapIntensity' in pm) pm.envMapIntensity = 0.92;
-        if ('reflectivity' in pm) pm.reflectivity = 0.90;
+        if ('clearcoat' in pm) pm.clearcoat = Math.min(0.88, Math.max(0.65, state.clearcoat || 0.84));
+        if ('clearcoatRoughness' in pm) pm.clearcoatRoughness = Math.max(0.055, Math.min(0.12, state.clearcoatRoughness || 0.06));
+        if ('envMapIntensity' in pm) pm.envMapIntensity = 0.58;
+        if ('reflectivity' in pm) pm.reflectivity = 0.85;
         pm.needsUpdate = true;
       }
 
@@ -10687,16 +10687,39 @@
         document.getElementById('tabVisuals').classList.toggle('hidden', target !== 'visuals');
         document.getElementById('tabVehicle').classList.toggle('hidden', target !== 'vehicle');
       }
-      function openGraphicsSettings() {
+      let _graphicsReturnOverlay = null;
+      function openGraphicsSettings(fromSource) {
         setStudioTab('visuals');
+        if (fromSource === 'pause') {
+          _graphicsReturnOverlay = 'pause';
+          document.getElementById('pauseOverlay').classList.add('hidden');
+        } else if (fromSource === 'menu') {
+          _graphicsReturnOverlay = 'menu';
+          document.getElementById('startOverlay').classList.add('hidden');
+        } else {
+          _graphicsReturnOverlay = null;
+        }
         document.getElementById('studioPanel').classList.remove('hidden');
       }
-      document.getElementById('btnStudio').addEventListener('click', () => document.getElementById('studioPanel').classList.toggle('hidden'));
-      document.getElementById('btnCloseStudio').addEventListener('click', () => document.getElementById('studioPanel').classList.add('hidden'));
+      function closeStudioPanel() {
+        document.getElementById('studioPanel').classList.add('hidden');
+        if (_graphicsReturnOverlay === 'pause' && state.mode === 'paused') {
+          document.getElementById('pauseOverlay').classList.remove('hidden');
+        } else if (_graphicsReturnOverlay === 'menu' && state.mode === 'menu') {
+          document.getElementById('startOverlay').classList.remove('hidden');
+        }
+        _graphicsReturnOverlay = null;
+      }
+      document.getElementById('btnStudio').addEventListener('click', () => {
+        const panel = document.getElementById('studioPanel');
+        if (panel.classList.contains('hidden')) panel.classList.remove('hidden');
+        else closeStudioPanel();
+      });
+      document.getElementById('btnCloseStudio').addEventListener('click', closeStudioPanel);
       const btnHomeGraphicsEl = document.getElementById('btnHomeGraphics');
-      if (btnHomeGraphicsEl) btnHomeGraphicsEl.addEventListener('click', openGraphicsSettings);
+      if (btnHomeGraphicsEl) btnHomeGraphicsEl.addEventListener('click', () => openGraphicsSettings('menu'));
       const btnPauseGraphicsEl = document.getElementById('btnPauseGraphics');
-      if (btnPauseGraphicsEl) btnPauseGraphicsEl.addEventListener('click', openGraphicsSettings);
+      if (btnPauseGraphicsEl) btnPauseGraphicsEl.addEventListener('click', () => openGraphicsSettings('pause'));
       // Auto-close Graphics panel when starting, resuming, restarting, or leaving pause/menu
       ['btnStartRace', 'btnOpenRank', 'btnOpenMp', 'btnResumeRace', 'btnPauseRestart', 'btnPauseExitMenu'].forEach(id => {
         const el = document.getElementById(id);
@@ -10818,10 +10841,9 @@
         ultra: { mult: 1.28, vol: 0.90 }
       };
       const LOD_PRESETS = {
-        low:   { scale: 0.58, far: 400 },
-        med:   { scale: 0.78, far: 540 },
-        high:  { scale: 1.00, far: 680 },
-        ultra: { scale: 1.35, far: 860 }
+        med:   { scale: 0.95, far: 580 },
+        high:  { scale: 1.15, far: 720 },
+        ultra: { scale: 1.40, far: 880 }
       };
       const POM_PRESETS = { off: 0.00, low: 0.02, med: 0.05, high: 0.09, ultra: 0.13 };
       const FX_PRESETS = {
@@ -10829,10 +10851,10 @@
         low:   { smoke: true,  sss: false, cube: false, bloom: 0.25 },
         med:   { smoke: true,  sss: true,  cube: false, bloom: 0.55 },
         high:  { smoke: true,  sss: true,  cube: false, bloom: 0.85 },
-        ultra: { smoke: true,  sss: true,  cube: true,  bloom: 1.20 }
+        ultra: { smoke: true,  sss: true,  cube: false, bloom: 1.20 }
       };
       const OVERALL_GFX_PRESETS = {
-        low:   { res: '0.85', shadow: 'low',   fog: 'low',   planar: 'off',   lod: 'low',   pom: 'off',   fx: 'low'   },
+        low:   { res: '0.85', shadow: 'low',   fog: 'low',   planar: 'off',   lod: 'med',   pom: 'off',   fx: 'low'   },
         med:   { res: '1.0',  shadow: 'med',   fog: 'med',   planar: 'med',   lod: 'med',   pom: 'med',   fx: 'med'   },
         high:  { res: '1.25', shadow: 'high',  fog: 'high',  planar: 'high',  lod: 'high',  pom: 'high',  fx: 'high'  },
         ultra: { res: '1.5',  shadow: 'ultra', fog: 'ultra', planar: 'ultra', lod: 'ultra', pom: 'ultra', fx: 'ultra' }
@@ -10903,7 +10925,7 @@
       }
 
       function applyLodQuality(tier, persist) {
-        const key = LOD_PRESETS[tier] ? tier : (isMobilePerf ? 'med' : 'high');
+        const key = LOD_PRESETS[tier] ? tier : 'med';
         const cfg = LOD_PRESETS[key];
         state.lodQuality = key;
         state.lodScale = cfg.scale;
@@ -10987,7 +11009,7 @@
         if (sRes) { state.resScale = parseFloat(sRes) || 1.0; highlightPillGroup('.res-btn', 'res', sRes, 'res-btn'); handleResize(); }
         applyShadowQuality(localStorage.getItem('apex_shadow_quality') || (isMobilePerf ? 'med' : 'high'), false);
         applyFogQuality(localStorage.getItem('apex_fog_quality') || 'med', false);
-        applyLodQuality(localStorage.getItem('apex_lod_quality') || (isMobilePerf ? 'med' : 'high'), false);
+        applyLodQuality(localStorage.getItem('apex_lod_quality') || 'med', false);
         applyPomQuality(localStorage.getItem('apex_pom_quality') || 'med', false);
         applyFxQuality(localStorage.getItem('apex_fx_quality') || 'med', false);
         const sPreset = localStorage.getItem('apex_gfx_preset') || (isMobilePerf ? 'med' : 'high');
