@@ -281,7 +281,7 @@
   </button>
 
   <!-- Clean Tabbed Studio Panel -->
-  <div id="studioPanel" class="fixed top-14 right-3 z-30 w-72 max-w-[calc(100vw-24px)] max-h-[calc(100vh-76px)] overflow-y-auto glass-strong rounded-2xl p-3.5 shadow-2xl border border-white/15 hidden">
+  <div id="studioPanel" class="fixed top-14 right-3 z-50 w-72 max-w-[calc(100vw-24px)] max-h-[calc(100vh-76px)] overflow-y-auto glass-strong rounded-2xl p-3.5 shadow-2xl border border-white/15 hidden">
     <div class="flex items-center justify-between mb-2.5">
       <span class="text-xs font-extrabold uppercase tracking-wider text-white">Studio</span>
       <div class="flex items-center gap-1.5">
@@ -324,14 +324,90 @@
       </label>
     </div>
 
-    <!-- TAB 2: VISUALS -->
+    <!-- TAB 2: VISUALS / GRAPHICS -->
     <div id="tabVisuals" class="studio-tab-pane space-y-2.5 text-xs hidden">
+      <div class="p-2 rounded-xl bg-sky-500/10 border border-sky-400/25">
+        <div class="text-[10px] font-black uppercase tracking-wider text-sky-300 mb-1">Graphics Preset</div>
+        <div class="grid grid-cols-4 gap-1">
+          <button data-gfx-preset="low" class="gfx-preset-btn bg-white/5 border border-white/10 text-slate-300 py-1 rounded-lg font-bold text-[10px]">Low</button>
+          <button data-gfx-preset="med" class="gfx-preset-btn bg-white/5 border border-white/10 text-slate-300 py-1 rounded-lg font-bold text-[10px]">Med</button>
+          <button data-gfx-preset="high" class="gfx-preset-btn bg-sky-500/25 border border-sky-400/70 text-sky-200 py-1 rounded-lg font-bold text-[10px]">High</button>
+          <button data-gfx-preset="ultra" class="gfx-preset-btn bg-white/5 border border-white/10 text-slate-300 py-1 rounded-lg font-bold text-[10px]">Ultra</button>
+        </div>
+      </div>
+
       <div>
         <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1">Resolution</div>
-        <div class="grid grid-cols-3 gap-1.5">
-          <button data-res="1.0" class="res-btn bg-sky-500/25 border border-sky-400/70 text-sky-200 py-1 rounded-lg font-semibold text-[10px]">Smooth HD</button>
-          <button data-res="1.25" class="res-btn bg-white/5 border border-white/10 text-slate-300 py-1 rounded-lg font-semibold text-[10px]">Sharp QHD</button>
+        <div class="grid grid-cols-4 gap-1">
+          <button data-res="0.85" class="res-btn bg-white/5 border border-white/10 text-slate-300 py-1 rounded-lg font-semibold text-[10px]">Low</button>
+          <button data-res="1.0" class="res-btn bg-sky-500/25 border border-sky-400/70 text-sky-200 py-1 rounded-lg font-semibold text-[10px]">Med</button>
+          <button data-res="1.25" class="res-btn bg-white/5 border border-white/10 text-slate-300 py-1 rounded-lg font-semibold text-[10px]">High</button>
           <button data-res="1.5" class="res-btn bg-white/5 border border-white/10 text-slate-300 py-1 rounded-lg font-semibold text-[10px]">Ultra</button>
+        </div>
+      </div>
+
+      <div>
+        <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1">Shadows</div>
+        <div class="grid grid-cols-5 gap-1">
+          <button data-shadow="off" class="shadow-btn bg-white/5 border border-white/10 text-slate-300 py-1 rounded-lg font-semibold text-[10px]">Off</button>
+          <button data-shadow="low" class="shadow-btn bg-white/5 border border-white/10 text-slate-300 py-1 rounded-lg font-semibold text-[10px]">Low</button>
+          <button data-shadow="med" class="shadow-btn bg-sky-500/25 border border-sky-400/70 text-sky-200 py-1 rounded-lg font-semibold text-[10px]">Med</button>
+          <button data-shadow="high" class="shadow-btn bg-white/5 border border-white/10 text-slate-300 py-1 rounded-lg font-semibold text-[10px]">High</button>
+          <button data-shadow="ultra" class="shadow-btn bg-white/5 border border-white/10 text-slate-300 py-1 rounded-lg font-semibold text-[10px]">Ultra</button>
+        </div>
+      </div>
+
+      <div>
+        <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1">Fog &amp; Mist</div>
+        <div class="grid grid-cols-5 gap-1">
+          <button data-fog="off" class="fog-btn bg-white/5 border border-white/10 text-slate-300 py-1 rounded-lg font-semibold text-[10px]">Off</button>
+          <button data-fog="low" class="fog-btn bg-white/5 border border-white/10 text-slate-300 py-1 rounded-lg font-semibold text-[10px]">Low</button>
+          <button data-fog="med" class="fog-btn bg-sky-500/25 border border-sky-400/70 text-sky-200 py-1 rounded-lg font-semibold text-[10px]">Med</button>
+          <button data-fog="high" class="fog-btn bg-white/5 border border-white/10 text-slate-300 py-1 rounded-lg font-semibold text-[10px]">High</button>
+          <button data-fog="ultra" class="fog-btn bg-white/5 border border-white/10 text-slate-300 py-1 rounded-lg font-semibold text-[10px]">Ultra</button>
+        </div>
+      </div>
+
+      <div>
+        <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1">Planar Reflection</div>
+        <div class="grid grid-cols-5 gap-1">
+          <button data-planar="off" class="planar-btn bg-white/5 border border-white/10 text-slate-300 py-1 rounded-lg font-semibold text-[10px]">Off</button>
+          <button data-planar="low" class="planar-btn bg-white/5 border border-white/10 text-slate-300 py-1 rounded-lg font-semibold text-[10px]">Low</button>
+          <button data-planar="med" class="planar-btn bg-sky-500/25 border border-sky-400/70 text-sky-200 py-1 rounded-lg font-semibold text-[10px]">Med</button>
+          <button data-planar="high" class="planar-btn bg-white/5 border border-white/10 text-slate-300 py-1 rounded-lg font-semibold text-[10px]">High</button>
+          <button data-planar="ultra" class="planar-btn bg-white/5 border border-white/10 text-slate-300 py-1 rounded-lg font-semibold text-[10px]">Ultra</button>
+        </div>
+      </div>
+
+      <div>
+        <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1">Draw Distance (LOD)</div>
+        <div class="grid grid-cols-4 gap-1">
+          <button data-lod="low" class="lod-btn bg-white/5 border border-white/10 text-slate-300 py-1 rounded-lg font-semibold text-[10px]">Low</button>
+          <button data-lod="med" class="lod-btn bg-white/5 border border-white/10 text-slate-300 py-1 rounded-lg font-semibold text-[10px]">Med</button>
+          <button data-lod="high" class="lod-btn bg-sky-500/25 border border-sky-400/70 text-sky-200 py-1 rounded-lg font-semibold text-[10px]">High</button>
+          <button data-lod="ultra" class="lod-btn bg-white/5 border border-white/10 text-slate-300 py-1 rounded-lg font-semibold text-[10px]">Ultra</button>
+        </div>
+      </div>
+
+      <div>
+        <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1">Road Detail (POM)</div>
+        <div class="grid grid-cols-5 gap-1">
+          <button data-pom="off" class="pom-btn bg-white/5 border border-white/10 text-slate-300 py-1 rounded-lg font-semibold text-[10px]">Off</button>
+          <button data-pom="low" class="pom-btn bg-white/5 border border-white/10 text-slate-300 py-1 rounded-lg font-semibold text-[10px]">Low</button>
+          <button data-pom="med" class="pom-btn bg-sky-500/25 border border-sky-400/70 text-sky-200 py-1 rounded-lg font-semibold text-[10px]">Med</button>
+          <button data-pom="high" class="pom-btn bg-white/5 border border-white/10 text-slate-300 py-1 rounded-lg font-semibold text-[10px]">High</button>
+          <button data-pom="ultra" class="pom-btn bg-white/5 border border-white/10 text-slate-300 py-1 rounded-lg font-semibold text-[10px]">Ultra</button>
+        </div>
+      </div>
+
+      <div>
+        <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1">Effects &amp; Particles</div>
+        <div class="grid grid-cols-5 gap-1">
+          <button data-fx="off" class="fx-btn bg-white/5 border border-white/10 text-slate-300 py-1 rounded-lg font-semibold text-[10px]">Off</button>
+          <button data-fx="low" class="fx-btn bg-white/5 border border-white/10 text-slate-300 py-1 rounded-lg font-semibold text-[10px]">Low</button>
+          <button data-fx="med" class="fx-btn bg-sky-500/25 border border-sky-400/70 text-sky-200 py-1 rounded-lg font-semibold text-[10px]">Med</button>
+          <button data-fx="high" class="fx-btn bg-white/5 border border-white/10 text-slate-300 py-1 rounded-lg font-semibold text-[10px]">High</button>
+          <button data-fx="ultra" class="fx-btn bg-white/5 border border-white/10 text-slate-300 py-1 rounded-lg font-semibold text-[10px]">Ultra</button>
         </div>
       </div>
 
@@ -601,6 +677,9 @@
             <input id="pauseSensSlider" type="range" min="40" max="200" value="100" class="w-full accent-sky-400" />
           </div>
         </div>
+        <button id="btnPauseGraphics" type="button" class="w-full bg-sky-500/20 hover:bg-sky-500/30 border border-sky-400/45 text-sky-200 font-extrabold py-2.5 rounded-xl text-xs tracking-wide transition">
+          ⚙ GRAPHICS SETTINGS
+        </button>
         <button id="btnPauseCustomizeHud" type="button" class="w-full bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-400/45 text-emerald-200 font-extrabold py-2.5 rounded-xl text-xs tracking-wide transition">
           CUSTOMIZE HUD LAYOUT
         </button>
@@ -726,6 +805,9 @@
           <button type="button" data-steer-mode="wheel" class="steer-mode-btn steer-pill-active px-2.5 py-1 rounded-lg text-[10px] font-extrabold border border-white/10 bg-white/5 text-slate-300 transition">WHEEL</button>
           <button type="button" data-steer-mode="buttons" class="steer-mode-btn px-2.5 py-1 rounded-lg text-[10px] font-extrabold border border-white/10 bg-white/5 text-slate-300 transition">BUTTONS</button>
         </div>
+        <button id="btnHomeGraphics" type="button" class="text-[10px] font-black uppercase tracking-wider text-sky-200 hover:text-white bg-sky-500/20 hover:bg-sky-500/35 border border-sky-400/50 px-3 py-1.5 rounded-xl transition">
+          ⚙ Graphics
+        </button>
         <button id="btnHomeCustomizeHud" type="button" class="text-[10px] font-black uppercase tracking-wider text-emerald-300 hover:text-emerald-200 bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-400/40 px-3 py-1.5 rounded-xl transition">
           HUD Layout
         </button>
@@ -1145,12 +1227,12 @@
       // 1. CONFIGURATION, PAINTS & ATMOSPHERE PRESETS
       // =========================================================================
       const PAINTS = [
-        { name: 'Rosso Corsa', hex: '#86000b', metalness: 0.72, roughness: 0.28 },
-        { name: 'Liquid Sapphire', hex: '#083ba3', metalness: 0.56, roughness: 0.21 },
-        { name: 'Acid Lime', hex: '#358509', metalness: 0.48, roughness: 0.23 },
-        { name: 'Solar Amber', hex: '#a34200', metalness: 0.52, roughness: 0.22 },
-        { name: 'Titanium Silver', hex: '#6c7c91', metalness: 0.68, roughness: 0.20 },
-        { name: 'Rose Metallic', hex: '#8c164e', metalness: 0.54, roughness: 0.22 }
+        { name: 'Rosso Corsa', hex: '#6b0008', metalness: 0.62, roughness: 0.24 },
+        { name: 'Liquid Sapphire', hex: '#052473', metalness: 0.58, roughness: 0.20 },
+        { name: 'Acid Lime', hex: '#1f5e05', metalness: 0.52, roughness: 0.21 },
+        { name: 'Solar Amber', hex: '#7d2b00', metalness: 0.56, roughness: 0.20 },
+        { name: 'Titanium Silver', hex: '#424f61', metalness: 0.72, roughness: 0.19 },
+        { name: 'Rose Metallic', hex: '#660b36', metalness: 0.58, roughness: 0.21 }
       ];
 
       const ENV_PRESETS = {
@@ -2011,9 +2093,20 @@
         isMobilePerf ? 580 : 760
       );
 
-      // Real-time Planar Reflection Target (384x384 desktop / 192x192 mobile — 44% less fill-rate, identical water quality!)
-      const reflRes = isMobilePerf ? 256 : 512;
-      const reflectCamera = new THREE.PerspectiveCamera(58, camera.aspect, 0.15, isMobilePerf ? 180 : 300);
+      // Real-time Planar Reflection Quality Presets (Off / Low / Med / High / Ultra)
+      const PLANAR_PRESETS = {
+        off:   { res: 0,   stride: 9999, far: 0,   intensity: 0.00 },
+        low:   { res: 128, stride: 4,    far: 120, intensity: 0.58 },
+        med:   { res: 256, stride: 3,    far: 185, intensity: 0.72 },
+        high:  { res: 384, stride: 2,    far: 260, intensity: 0.82 },
+        ultra: { res: 512, stride: 1,    far: 340, intensity: 0.92 }
+      };
+      let savedPlanarTier = '';
+      try { savedPlanarTier = localStorage.getItem('apex_planar_quality') || ''; } catch (_) {}
+      state.planarQuality = PLANAR_PRESETS[savedPlanarTier] ? savedPlanarTier : (isMobilePerf ? 'med' : 'high');
+      let reflRes = Math.max(16, PLANAR_PRESETS[state.planarQuality].res || 256);
+      let _forcePlanarRefresh = true;
+      const reflectCamera = new THREE.PerspectiveCamera(58, camera.aspect, 0.15, PLANAR_PRESETS[state.planarQuality].far || 185);
       const reflectTarget = new THREE.WebGLRenderTarget(reflRes, reflRes, {
         minFilter: THREE.LinearFilter,
         magFilter: THREE.LinearFilter,
@@ -2348,7 +2441,7 @@
         const fwdX = -Math.sin(player.heading || 0);
         const fwdZ = -Math.cos(player.heading || 0);
         // High-precision texel-snapped frustum: ultra-crisp car shadow + natural roadside tree shadows with ZERO shimmer!
-        const frustumSize = 44.0;
+        const frustumSize = Math.max(24.0, (csmNearLight.shadow.camera.right || 22) * 2.0);
         const texelStep = frustumSize / (csmNearLight.shadow.mapSize.width || 1024);
         const cx = p.x + fwdX * 7.0;
         const cz = p.z + fwdZ * 7.0;
@@ -2578,11 +2671,14 @@
             vec3 gradedBase = mix(baseCol, pow(max(baseCol, vec3(0.001)), vec3(1.16)), 0.72);
             vec3 asphalt = (gradedBase * (1.0 + macroWeather)) * ao * (mix(0.68, 0.84, uDaylight) + 0.58 * ndl) * dampDarken + uSunColor * aggregateGlint * 1.65;
 
-            // Real-time Planar Reflection active across polished asphalt, tire tracks & wet puddles!
-            vec2 ndc = (vClipPos.xy / vClipPos.w) * 0.5 + 0.5;
-            vec2 reflUV = vec2(ndc.x, 1.0 - ndc.y);
-            vec2 jitter = N.xz * mix(0.011, 0.002, wetness);
-            vec3 reflCol = texture2D(uReflection, clamp(reflUV + jitter, 0.002, 0.998)).rgb;
+            // Shader Optimization: skip planar reflection texture fetch completely when Planar Reflection is OFF
+            vec3 reflCol = uFogColor;
+            if (uReflectionIntensity > 0.01) {
+              vec2 ndc = (vClipPos.xy / vClipPos.w) * 0.5 + 0.5;
+              vec2 reflUV = vec2(ndc.x, 1.0 - ndc.y);
+              vec2 jitter = N.xz * mix(0.011, 0.002, wetness);
+              reflCol = texture2D(uReflection, clamp(reflUV + jitter, 0.002, 0.998)).rgb;
+            }
 
             float ndotv = max(dot(N, V), 0.0);
             float fresnel = 0.06 + 0.94 * pow(1.0 - ndotv, 3.2);
@@ -4447,11 +4543,11 @@
         const nTowers = towerPlacements.length;
         const podiumInst = new THREE.InstancedMesh(unitBox, podiumMat, nTowers);
         const canopyInst = new THREE.InstancedMesh(unitBox, canopyGlassMat, nTowers);
-        const ledgeInst = new THREE.InstancedMesh(unitBox, trimSteelMat, nTowers);
-        const finAInst = new THREE.InstancedMesh(unitBox, trimSteelMat, nTowers);
-        const finBInst = new THREE.InstancedMesh(unitBox, trimSteelMat, nTowers);
+        const ledgeInst = new THREE.InstancedMesh(unitBox, trimSteelMat, nTowers); ledgeInst.userData.lodDetail = true;
+        const finAInst = new THREE.InstancedMesh(unitBox, trimSteelMat, nTowers); finAInst.userData.lodDetail = true;
+        const finBInst = new THREE.InstancedMesh(unitBox, trimSteelMat, nTowers); finBInst.userData.lodDetail = true;
         const pentInst = new THREE.InstancedMesh(unitBox, penthouseMat, nTowers);
-        const hvacInst = new THREE.InstancedMesh(unitBox, whiteSteelMat, nTowers);
+        const hvacInst = new THREE.InstancedMesh(unitBox, whiteSteelMat, nTowers); hvacInst.userData.lodDetail = true;
         const spireInst = new THREE.InstancedMesh(unitSpire, whiteSteelMat, nTowers);
         const beaconInst = new THREE.InstancedMesh(unitBeacon, redBeaconMat, nTowers);
 
@@ -4741,11 +4837,11 @@
         const treeTrunkInst = new THREE.InstancedMesh(oakTrunkGeo, oakBarkMat, treeCount);
         treeTrunkInst.castShadow = true;
         const treeBranchInst = new THREE.InstancedMesh(oakBranchGeo, oakBarkMat, treeCount * BRANCHES_PER_TREE);
-        const treeSubBranchInst = new THREE.InstancedMesh(oakSubBranchGeo, oakBarkMat, treeCount * SUB_BRANCHES_PER_TREE);
+        const treeSubBranchInst = new THREE.InstancedMesh(oakSubBranchGeo, oakBarkMat, treeCount * SUB_BRANCHES_PER_TREE); treeSubBranchInst.userData.lodDetail = true;
         const treeCanopyInst = new THREE.InstancedMesh(leafSprayGeo, dallasLeafMat, treeCount * CLUSTERS_PER_TREE);
         treeCanopyInst.castShadow = true;
         treeCanopyInst.customDepthMaterial = leafShadowDepthMat;
-        const shrubInst = new THREE.InstancedMesh(leafSprayGeo, dallasLeafMat, treeCount * 2);
+        const shrubInst = new THREE.InstancedMesh(leafSprayGeo, dallasLeafMat, treeCount * 2); shrubInst.userData.lodDetail = true;
 
         let pUsed = 0;
         for (let i = 0; i < poleCount; i++) {
@@ -6611,8 +6707,10 @@
               avgScaleY += Math.hypot(origArr[off + 4], origArr[off + 5], origArr[off + 6]);
             }
             avgScaleY /= cnt;
-            // Tall skyline towers stay visible farther; roadside props/foliage cull tighter
-            const baseDist = avgScaleY > 14 ? (isMobilePerf ? 390 : 540) : (avgScaleY > 4 ? (isMobilePerf ? 245 : 340) : (isMobilePerf ? 175 : 260));
+            // Distance LOD System: micro-detail trims/sub-branches/shrubs cull at 95m/145m while full towers & canopies stay visible to the horizon
+            const baseDist = child.userData && child.userData.lodDetail
+              ? (isMobilePerf ? 95 : 145)
+              : (avgScaleY > 14 ? (isMobilePerf ? 390 : 540) : (avgScaleY > 4 ? (isMobilePerf ? 245 : 340) : (isMobilePerf ? 175 : 260)));
             child.frustumCulled = false;
             cityCuller.instanced.push({
               mesh: child,
@@ -6657,12 +6755,13 @@
         cityCuller.lastFwdX = fx; cityCuller.lastFwdZ = fz;
 
         // 1. Cull individual buildings / grandstands / billboards / props behind or far from camera
+        const lodMulSq = (state.lodScale || 1.0) * (state.lodScale || 1.0);
         const objs = cityCuller.objects;
         for (let i = 0; i < objs.length; i++) {
           const item = objs[i];
           const dx = item.cx - cx, dz = item.cz - cz;
           const dSq = dx * dx + dz * dz;
-          if (dSq > item.maxDistSq) {
+          if (dSq > item.maxDistSq * lodMulSq) {
             item.obj.visible = false;
             continue;
           }
@@ -6672,7 +6771,7 @@
           }
           const dot = dx * fx + dz * fz;
           // Visible if in front cone (~130 deg wide horizontal FOV)
-          item.obj.visible = (dot > 0) || (dot * dot < 0.08 * dSq);
+          item.obj.visible = (dot > 0) || (dot * dot < 0.06 * dSq);
         }
 
         // 2. Pack ONLY visible instances for giant skyline & foliage InstancedMeshes
@@ -6683,7 +6782,7 @@
           const posXZ = entry.posXZ;
           const origArr = entry.origArr;
           const dstArr = entry.mesh.instanceMatrix.array;
-          const maxDSq = entry.maxDistSq;
+          const maxDSq = entry.maxDistSq * lodMulSq;
           const total = entry.totalCount;
           let vis = 0;
           for (let i = 0; i < total; i++) {
@@ -6694,7 +6793,7 @@
             if (dSq >= nearInstSq) {
               const dot = dx * fx + dz * fz;
               // Behind camera outside wide 130-deg cone -> skip!
-              if (dot < 0 && (dot * dot > 0.06 * dSq)) continue;
+              if (dot < 0 && (dot * dot > 0.045 * dSq)) continue;
             }
             const srcOff = i * 16;
             const dstOff = vis * 16;
@@ -7573,16 +7672,17 @@
         carClone.updateMatrixWorld(true);
         bodyGroup.add(carClone);
 
-        // Showroom metallic clearcoat paint (rich deep color, crisp highlights, zero white wash)
+        // Deep rich showroom metallic clearcoat paint (zero milky wash, crisp specular depth)
         const baseColor = new THREE.Color(paintConfig.hex);
         const paintMat = new THREE.MeshPhysicalMaterial({
           color: baseColor,
-          emissive: baseColor.clone().multiplyScalar(0.06),
-          metalness: Math.min(0.76, Math.max(0.58, paintConfig.metalness || 0.68)),
-          roughness: Math.max(0.18, Math.min(0.28, paintConfig.roughness || 0.22)),
-          clearcoat: 0.55,
-          clearcoatRoughness: 0.045,
-          envMapIntensity: 0.78
+          emissive: baseColor.clone().multiplyScalar(0.012),
+          metalness: Math.min(0.72, Math.max(0.52, paintConfig.metalness || 0.62)),
+          roughness: Math.max(0.18, Math.min(0.26, paintConfig.roughness || 0.22)),
+          clearcoat: 0.80,
+          clearcoatRoughness: 0.065,
+          reflectivity: 0.90,
+          envMapIntensity: 0.90
         });
         const glassMat = new THREE.MeshPhysicalMaterial({
           color: 0x0a1322,
@@ -7614,13 +7714,11 @@
         const tireRubberMat = new THREE.MeshStandardMaterial({ color: 0x161922, metalness: 0.08, roughness: 0.78, envMapIntensity: 0.25 });
         const redDecoMat = new THREE.MeshStandardMaterial({ color: baseColor.clone(), metalness: 0.45, roughness: 0.26, envMapIntensity: 0.45 });
 
-        // Keep paint rich & deep (no milky white sky glare)
-        paintMat.clearcoat = 1.0;
-        paintMat.clearcoatRoughness = 0.045;
-        paintMat.reflectivity = 1.0;
-        paintMat.envMapIntensity = 1.55;
-        paintMat.clearcoat = 0.42;
-        paintMat.clearcoatRoughness = 0.16;
+        // Keep paint deep & saturated (balanced envMapIntensity prevents white sky washout)
+        paintMat.clearcoat = 0.80;
+        paintMat.clearcoatRoughness = 0.065;
+        paintMat.reflectivity = 0.90;
+        paintMat.envMapIntensity = 0.90;
 
         carClone.traverse(c => {
           if (!c.isMesh) return;
@@ -7845,10 +7943,10 @@
         if (!player.visual || !player.visual.paintMat) return;
         const pm = player.visual.paintMat;
         pm.envMap = state.dynReflEnabled ? cubeRenderTarget.texture : (currentEnvRT ? currentEnvRT.texture : null);
-        if ('clearcoat' in pm) pm.clearcoat = Math.max(0.85, state.clearcoat || 1.0);
-        if ('clearcoatRoughness' in pm) pm.clearcoatRoughness = Math.min(0.12, state.clearcoatRoughness || 0.045);
-        if ('envMapIntensity' in pm) pm.envMapIntensity = 1.62;
-        if ('reflectivity' in pm) pm.reflectivity = 1.0;
+        if ('clearcoat' in pm) pm.clearcoat = Math.min(0.88, Math.max(0.65, state.clearcoat || 0.82));
+        if ('clearcoatRoughness' in pm) pm.clearcoatRoughness = Math.max(0.055, Math.min(0.12, state.clearcoatRoughness || 0.065));
+        if ('envMapIntensity' in pm) pm.envMapIntensity = 0.92;
+        if ('reflectivity' in pm) pm.reflectivity = 0.90;
         pm.needsUpdate = true;
       }
 
@@ -9835,17 +9933,41 @@
       }
 
       let _perfFpsLowFrames = 0;
-      let _perfDprDropped = false;
+      let _perfFpsHighFrames = 0;
+      let _adaptTier = 0; // 0 = full sharp, 1 = balanced, 2 = fast (2-way hysteresis adaptive resolution)
+      let _lastShadowX = 1e9, _lastShadowZ = 1e9, _lastShadowH = 1e9;
+      function applyAdaptiveDpr() {
+        const tierCaps = isMobilePerf ? [1.55, 1.38, 1.22] : [1.85, 1.60, 1.42];
+        const baseCap = tierCaps[_adaptTier] || tierCaps[0];
+        const maxDpr = Math.min(2.5, baseCap * Math.max(1.0, state.resScale || 1.0));
+        const dpr = Math.min((window.devicePixelRatio || 1) * (state.resScale || 1.0), maxDpr);
+        renderer.setPixelRatio(dpr);
+      }
+
       function renderPipeline() {
         skyMesh.position.copy(camera.position);
         const fc = state.frameCount;
-        // Adaptive 1-shot mobile DPR safeguard if sustained FPS dips below 35 during racing (keeps sharp 1.45x floor, NEVER blurry 1.0x!)
-        if (isMobilePerf && !_perfDprDropped && state.mode === 'racing' && fc > 60) {
-          if (_smoothedDt > 0.029) _perfFpsLowFrames++;
-          else _perfFpsLowFrames = Math.max(0, _perfFpsLowFrames - 1);
-          if (_perfFpsLowFrames > 65) {
-            _perfDprDropped = true;
-            renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.35));
+        // 2-Way Hysteresis Adaptive Resolution: steps down gently if FPS < 37, auto-recovers to full sharp DPR when FPS > 52
+        if (state.mode === 'racing' && fc > 60) {
+          if (_smoothedDt > 0.027) {
+            _perfFpsLowFrames++;
+            _perfFpsHighFrames = 0;
+            if (_perfFpsLowFrames > 55 && _adaptTier < 2) {
+              _adaptTier++;
+              _perfFpsLowFrames = 0;
+              applyAdaptiveDpr();
+            }
+          } else if (_smoothedDt < 0.0195) {
+            _perfFpsHighFrames++;
+            _perfFpsLowFrames = Math.max(0, _perfFpsLowFrames - 2);
+            if (_perfFpsHighFrames > 140 && _adaptTier > 0) {
+              _adaptTier--;
+              _perfFpsHighFrames = 0;
+              applyAdaptiveDpr();
+            }
+          } else {
+            _perfFpsLowFrames = Math.max(0, _perfFpsLowFrames - 1);
+            _perfFpsHighFrames = Math.max(0, _perfFpsHighFrames - 1);
           }
         }
 
@@ -9858,16 +9980,26 @@
         const cubeStride = isMobilePerf ? 96 : 36;
         const movingFastEnough = Math.abs(player.speed) > 0.8 || fc <= 2;
         const doCubeThisFrame = state.dynReflEnabled && movingFastEnough && (fc === 1 || (fc % cubeStride === 3));
-        // Smart Planar Reflection optimization: dry sunlit tracks skip unnecessary second scene render almost completely!
-        // Smooth real-time Planar Reflection cadence across all tracks (cars, sky, trees & buildings reflect live on the road!)
-        const reflStride = (state.mode === 'menu') ? (isMobilePerf ? 4 : 2) : (isMobilePerf ? 3 : 2);
-        const doReflThisFrame = !doCubeThisFrame && (fc <= 2 || fc % reflStride === 0);
 
-        // Lockstep shadow update: light position & shadow depth map ALWAYS update together (zero flicker!) — every 2nd frame on mobile, every frame on desktop
-        const doShadowThisFrame = state.csmEnabled && (!isMobilePerf || fc <= 3 || fc % 2 === 0);
+        // Planar Reflection Pass driven by user quality preset (Off / Low / Med / High / Ultra)
+        const pCfg = PLANAR_PRESETS[state.planarQuality] || PLANAR_PRESETS.med;
+        const planarActive = pCfg.res > 0 && roadUniforms.uReflectionIntensity.value > 0.01;
+        const reflStride = (state.mode === 'menu') ? Math.max(2, pCfg.stride) : pCfg.stride;
+        const doReflThisFrame = planarActive && !doCubeThisFrame && (_forcePlanarRefresh || fc <= 2 || fc % reflStride === 0);
+
+        // Shadow Caching + Lockstep Update: skip shadow map re-render when car is stationary (cached shadow!), update in lockstep while moving
+        const shDx = player.pos.x - _lastShadowX;
+        const shDz = player.pos.z - _lastShadowZ;
+        const shDh = Math.abs(player.heading - _lastShadowH);
+        const shadowMoved = (shDx * shDx + shDz * shDz > 0.0025) || (shDh > 0.0015) || (state.mode === 'racing' && Math.abs(player.speed) > 0.12) || (fc <= 4);
+        const shStride = state.shadowStride || (isMobilePerf ? 2 : 1);
+        const doShadowThisFrame = state.csmEnabled && shadowMoved && (fc <= 3 || shStride <= 1 || fc % shStride === 0);
         if (doShadowThisFrame) {
           updateCascadedShadows();
           renderer.shadowMap.needsUpdate = true;
+          _lastShadowX = player.pos.x;
+          _lastShadowZ = player.pos.z;
+          _lastShadowH = player.heading;
         } else if (!state.csmEnabled && csmNearLight.castShadow) {
           csmNearLight.castShadow = false;
         }
@@ -9885,10 +10017,11 @@
 
         // Pass 2: Real-Time Planar Reflection Pass for Water & Wet Asphalt (staggered off shadow/cube frames!)
         if (doReflThisFrame) {
+          _forcePlanarRefresh = false;
           reflectCamera.fov = camera.fov;
           reflectCamera.aspect = camera.aspect;
           reflectCamera.near = camera.near;
-          reflectCamera.far = isMobilePerf ? 180 : 300;
+          reflectCamera.far = pCfg.far;
           reflectCamera.updateProjectionMatrix();
           reflectCamera.position.set(camera.position.x, -camera.position.y, camera.position.z);
           reflectCamera.up.set(0, 1, 0);
@@ -10075,7 +10208,8 @@
         skyUniforms.uHor.value.set(p.skyHor);
         skyUniforms.uSunDir.value.set(p.sunPos[0], p.sunPos[1], p.sunPos[2]).normalize();
         skyUniforms.uSunCol.value.setHex(p.sunColor);
-        scene.fog = new THREE.FogExp2(p.fogColor, p.fogDensity);
+        const effFogDensity = p.fogDensity * (state.fogDensityMult !== undefined ? state.fogDensityMult : 1.0);
+        scene.fog = effFogDensity > 0.00001 ? new THREE.FogExp2(p.fogColor, effFogDensity) : null;
         sunDirNorm.set(...p.sunPos).normalize();
         // Natural daylight vs crisp night lighting balance (night presets stay untouched)
         const daylightAmt =
@@ -10096,16 +10230,16 @@
         roadUniforms.uSunColor.value.setHex(p.sunColor);
         roadUniforms.uFogColor.value.setHex(p.fogColor);
         postUniforms.uFogColor.value.set(p.skyHor);
-        roadUniforms.uFogDensity.value = p.fogDensity;
+        roadUniforms.uFogDensity.value = effFogDensity;
         waterUniforms.uSunDir.value.copy(sunDirNorm);
         waterUniforms.uSunColor.value.setHex(p.sunColor);
         waterUniforms.uFogColor.value.setHex(p.fogColor);
-        waterUniforms.uFogDensity.value = p.fogDensity;
+        waterUniforms.uFogDensity.value = effFogDensity;
 
         leafUniforms.uSunDir.value.copy(sunDirNorm);
         leafUniforms.uSunColor.value.setHex(p.sunColor);
         leafUniforms.uFogColor.value.setHex(p.fogColor);
-        leafUniforms.uFogDensity.value = p.fogDensity;
+        leafUniforms.uFogDensity.value = effFogDensity;
 
         smokePool.forEach(sp => sp.mat.uniforms.uSunColor.value.setHex(p.sunColor));
 
@@ -10128,7 +10262,7 @@
         }
         const effectiveHex = (typeof mp !== 'undefined' && mp && mp.roomCode && mp.myRoomPaint) ? mp.myRoomPaint : p.hex;
         player.visual.paintMat.color.set(effectiveHex);
-        if (player.visual.paintMat.emissive) player.visual.paintMat.emissive.copy(player.visual.paintMat.color).multiplyScalar(0.032);
+        if (player.visual.paintMat.emissive) player.visual.paintMat.emissive.copy(player.visual.paintMat.color).multiplyScalar(0.012);
         player.visual.paintMat.metalness = p.metalness;
         player.visual.paintMat.roughness = p.roughness;
         player.visual.paintMat.needsUpdate = true;
@@ -10542,21 +10676,34 @@
         if (name !== 'Orbit' && state.mode === 'showcase') { document.getElementById('btnShowcaseBack').classList.add('hidden'); document.getElementById('btnStudioBackMenu').classList.add('hidden'); startCountdown(); }
         document.getElementById('btnOrbitToggle').textContent = name === 'Orbit' ? 'On' : 'Off';
       });
+      function setStudioTab(target) {
+        document.querySelectorAll('.studio-tab-btn').forEach(b => {
+          const active = b.dataset.studioTab === target;
+          b.className = active
+            ? 'studio-tab-btn py-1 rounded-lg text-[11px] font-bold bg-sky-500/25 text-sky-200 transition'
+            : 'studio-tab-btn py-1 rounded-lg text-[11px] font-semibold text-slate-400 hover:text-white transition';
+        });
+        document.getElementById('tabWorld').classList.toggle('hidden', target !== 'world');
+        document.getElementById('tabVisuals').classList.toggle('hidden', target !== 'visuals');
+        document.getElementById('tabVehicle').classList.toggle('hidden', target !== 'vehicle');
+      }
+      function openGraphicsSettings() {
+        setStudioTab('visuals');
+        document.getElementById('studioPanel').classList.remove('hidden');
+      }
       document.getElementById('btnStudio').addEventListener('click', () => document.getElementById('studioPanel').classList.toggle('hidden'));
       document.getElementById('btnCloseStudio').addEventListener('click', () => document.getElementById('studioPanel').classList.add('hidden'));
+      const btnHomeGraphicsEl = document.getElementById('btnHomeGraphics');
+      if (btnHomeGraphicsEl) btnHomeGraphicsEl.addEventListener('click', openGraphicsSettings);
+      const btnPauseGraphicsEl = document.getElementById('btnPauseGraphics');
+      if (btnPauseGraphicsEl) btnPauseGraphicsEl.addEventListener('click', openGraphicsSettings);
+      // Auto-close Graphics panel when starting, resuming, restarting, or leaving pause/menu
+      ['btnStartRace', 'btnOpenRank', 'btnOpenMp', 'btnResumeRace', 'btnPauseRestart', 'btnPauseExitMenu'].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.addEventListener('click', () => document.getElementById('studioPanel').classList.add('hidden'));
+      });
       document.querySelectorAll('.studio-tab-btn').forEach(btn => {
-        btn.addEventListener('click', () => {
-          const target = btn.dataset.studioTab;
-          document.querySelectorAll('.studio-tab-btn').forEach(b => {
-            const active = b.dataset.studioTab === target;
-            b.className = active
-              ? 'studio-tab-btn py-1 rounded-lg text-[11px] font-bold bg-sky-500/25 text-sky-200 transition'
-              : 'studio-tab-btn py-1 rounded-lg text-[11px] font-semibold text-slate-400 hover:text-white transition';
-          });
-          document.getElementById('tabWorld').classList.toggle('hidden', target !== 'world');
-          document.getElementById('tabVisuals').classList.toggle('hidden', target !== 'visuals');
-          document.getElementById('tabVehicle').classList.toggle('hidden', target !== 'vehicle');
-        });
+        btn.addEventListener('click', () => setStudioTab(btn.dataset.studioTab));
       });
       document.getElementById('btnOrbitToggle').addEventListener('click', () => {
         if (state.camIndex === 3) { state.camIndex = 0; if (state.mode === 'showcase') state.mode = 'racing'; }
@@ -10613,6 +10760,8 @@
       document.querySelectorAll('.res-btn').forEach(btn => {
         btn.addEventListener('click', () => {
           state.resScale = parseFloat(btn.dataset.res);
+          _adaptTier = 0;
+          try { localStorage.setItem('apex_res_scale', btn.dataset.res); } catch (_) {}
           document.querySelectorAll('.res-btn').forEach(b => {
             const active = b === btn;
             b.className = active
@@ -10622,6 +10771,228 @@
           handleResize();
         });
       });
+
+      function applyPlanarQuality(tier, persist) {
+        const key = PLANAR_PRESETS[tier] ? tier : (isMobilePerf ? 'med' : 'high');
+        const cfg = PLANAR_PRESETS[key];
+        state.planarQuality = key;
+        if (cfg.res > 0) {
+          reflRes = cfg.res;
+          reflectTarget.setSize(reflRes, reflRes);
+          _forcePlanarRefresh = true;
+        }
+        state.planarIntensity = cfg.intensity;
+        roadUniforms.uReflectionIntensity.value = cfg.intensity;
+        const slP = document.getElementById('sliderPlanar');
+        const vlP = document.getElementById('valPlanar');
+        if (slP) slP.value = cfg.intensity.toFixed(2);
+        if (vlP) vlP.textContent = cfg.intensity.toFixed(2);
+        document.querySelectorAll('.planar-btn').forEach(b => {
+          const active = b.dataset.planar === key;
+          b.className = active
+            ? 'planar-btn bg-sky-500/25 border border-sky-400/70 text-sky-200 py-1 rounded-lg font-semibold text-[10px]'
+            : 'planar-btn bg-white/5 border border-white/10 text-slate-300 py-1 rounded-lg font-semibold text-[10px]';
+        });
+        if (persist) {
+          try { localStorage.setItem('apex_planar_quality', key); } catch (_) {}
+        }
+      }
+      document.querySelectorAll('.planar-btn').forEach(btn => {
+        btn.addEventListener('click', () => applyPlanarQuality(btn.dataset.planar, true));
+      });
+      applyPlanarQuality(state.planarQuality, false);
+
+      // Full Graphics Settings Presets (Off / Low / Med / High / Ultra) with localStorage persistence
+      const SHADOW_PRESETS = {
+        off:   { enabled: false, size: 512,  stride: 4, frustum: 18, radius: 2.0 },
+        low:   { enabled: true,  size: 512,  stride: 4, frustum: 18, radius: 2.2 },
+        med:   { enabled: true,  size: 768,  stride: 2, frustum: 22, radius: 3.2 },
+        high:  { enabled: true,  size: 1024, stride: 1, frustum: 24, radius: 3.6 },
+        ultra: { enabled: true,  size: 2048, stride: 1, frustum: 28, radius: 4.2 }
+      };
+      const FOG_PRESETS = {
+        off:   { mult: 0.00, vol: 0.00 },
+        low:   { mult: 0.45, vol: 0.12 },
+        med:   { mult: 0.78, vol: 0.30 },
+        high:  { mult: 1.00, vol: 0.55 },
+        ultra: { mult: 1.28, vol: 0.90 }
+      };
+      const LOD_PRESETS = {
+        low:   { scale: 0.58, far: 400 },
+        med:   { scale: 0.78, far: 540 },
+        high:  { scale: 1.00, far: 680 },
+        ultra: { scale: 1.35, far: 860 }
+      };
+      const POM_PRESETS = { off: 0.00, low: 0.02, med: 0.05, high: 0.09, ultra: 0.13 };
+      const FX_PRESETS = {
+        off:   { smoke: false, sss: false, cube: false, bloom: 0.00 },
+        low:   { smoke: true,  sss: false, cube: false, bloom: 0.25 },
+        med:   { smoke: true,  sss: true,  cube: false, bloom: 0.55 },
+        high:  { smoke: true,  sss: true,  cube: false, bloom: 0.85 },
+        ultra: { smoke: true,  sss: true,  cube: true,  bloom: 1.20 }
+      };
+      const OVERALL_GFX_PRESETS = {
+        low:   { res: '0.85', shadow: 'low',   fog: 'low',   planar: 'off',   lod: 'low',   pom: 'off',   fx: 'low'   },
+        med:   { res: '1.0',  shadow: 'med',   fog: 'med',   planar: 'med',   lod: 'med',   pom: 'med',   fx: 'med'   },
+        high:  { res: '1.25', shadow: 'high',  fog: 'high',  planar: 'high',  lod: 'high',  pom: 'high',  fx: 'high'  },
+        ultra: { res: '1.5',  shadow: 'ultra', fog: 'ultra', planar: 'ultra', lod: 'ultra', pom: 'ultra', fx: 'ultra' }
+      };
+
+      function highlightPillGroup(selector, dataKey, activeVal, extraClass) {
+        document.querySelectorAll(selector).forEach(b => {
+          const active = b.dataset[dataKey] === String(activeVal);
+          b.className = active
+            ? `${extraClass} bg-sky-500/25 border border-sky-400/70 text-sky-200 py-1 rounded-lg font-semibold text-[10px]`
+            : `${extraClass} bg-white/5 border border-white/10 text-slate-300 py-1 rounded-lg font-semibold text-[10px]`;
+        });
+      }
+
+      function applyShadowQuality(tier, persist) {
+        const key = SHADOW_PRESETS[tier] ? tier : (isMobilePerf ? 'med' : 'high');
+        const cfg = SHADOW_PRESETS[key];
+        state.shadowQuality = key;
+        state.csmEnabled = cfg.enabled;
+        state.shadowStride = cfg.stride;
+        csmNearLight.castShadow = cfg.enabled;
+        if (cfg.enabled) {
+          if (csmNearLight.shadow.mapSize.width !== cfg.size) {
+            csmNearLight.shadow.mapSize.width = cfg.size;
+            csmNearLight.shadow.mapSize.height = cfg.size;
+            if (csmNearLight.shadow.map) {
+              csmNearLight.shadow.map.dispose();
+              csmNearLight.shadow.map = null;
+            }
+          }
+          csmNearLight.shadow.camera.left = -cfg.frustum;
+          csmNearLight.shadow.camera.right = cfg.frustum;
+          csmNearLight.shadow.camera.top = cfg.frustum;
+          csmNearLight.shadow.camera.bottom = -cfg.frustum;
+          csmNearLight.shadow.camera.updateProjectionMatrix();
+          csmNearLight.shadow.radius = cfg.radius;
+          _lastShadowX = 1e9;
+          updateCascadedShadows();
+          renderer.shadowMap.needsUpdate = true;
+        } else {
+          renderer.shadowMap.needsUpdate = true;
+        }
+        const btnCsm = document.getElementById('btnCsmToggle');
+        if (btnCsm) styleToggle(btnCsm, state.csmEnabled, 'CSM Shadows');
+        highlightPillGroup('.shadow-btn', 'shadow', key, 'shadow-btn');
+        if (persist) { try { localStorage.setItem('apex_shadow_quality', key); } catch (_) {} }
+      }
+
+      function applyFogQuality(tier, persist) {
+        const key = FOG_PRESETS[tier] ? tier : 'med';
+        const cfg = FOG_PRESETS[key];
+        state.fogQuality = key;
+        state.fogDensityMult = cfg.mult;
+        state.volFogStrength = cfg.vol;
+        roadUniforms.uVolFogStrength.value = cfg.vol;
+        const slF = document.getElementById('sliderVolFog');
+        const vlF = document.getElementById('valVolFog');
+        if (slF) slF.value = cfg.vol.toFixed(2);
+        if (vlF) vlF.textContent = cfg.vol.toFixed(2);
+        const p = ENV_PRESETS[state.envKey] || ENV_PRESETS.sunset;
+        const effD = p.fogDensity * cfg.mult;
+        scene.fog = effD > 0.00001 ? new THREE.FogExp2(p.fogColor, effD) : null;
+        roadUniforms.uFogDensity.value = effD;
+        waterUniforms.uFogDensity.value = effD;
+        leafUniforms.uFogDensity.value = effD;
+        highlightPillGroup('.fog-btn', 'fog', key, 'fog-btn');
+        if (persist) { try { localStorage.setItem('apex_fog_quality', key); } catch (_) {} }
+      }
+
+      function applyLodQuality(tier, persist) {
+        const key = LOD_PRESETS[tier] ? tier : (isMobilePerf ? 'med' : 'high');
+        const cfg = LOD_PRESETS[key];
+        state.lodQuality = key;
+        state.lodScale = cfg.scale;
+        camera.far = cfg.far;
+        camera.updateProjectionMatrix();
+        updateCityVisibilityCulling(true);
+        highlightPillGroup('.lod-btn', 'lod', key, 'lod-btn');
+        if (persist) { try { localStorage.setItem('apex_lod_quality', key); } catch (_) {} }
+      }
+
+      function applyPomQuality(tier, persist) {
+        const key = (POM_PRESETS[tier] !== undefined) ? tier : 'med';
+        const val = POM_PRESETS[key];
+        state.pomQuality = key;
+        state.pomScale = val;
+        roadUniforms.uPomScale.value = val;
+        const slPom = document.getElementById('sliderPom');
+        const vlPom = document.getElementById('valPom');
+        if (slPom) slPom.value = val.toFixed(2);
+        if (vlPom) vlPom.textContent = val.toFixed(2);
+        highlightPillGroup('.pom-btn', 'pom', key, 'pom-btn');
+        if (persist) { try { localStorage.setItem('apex_pom_quality', key); } catch (_) {} }
+      }
+
+      function applyFxQuality(tier, persist) {
+        const key = FX_PRESETS[tier] ? tier : 'med';
+        const cfg = FX_PRESETS[key];
+        state.fxQuality = key;
+        state.volSmokeEnabled = cfg.smoke;
+        state.leafSssEnabled = cfg.sss;
+        state.dynReflEnabled = cfg.cube;
+        state.bloomStrength = cfg.bloom;
+        leafUniforms.uSssStrength.value = cfg.sss ? 1.0 : 0.0;
+        applyDynamicEnvToPlayer();
+        const bSmk = document.getElementById('btnVolSmoke');
+        const bSss = document.getElementById('btnLeafSss');
+        const bCub = document.getElementById('btnDynRefl');
+        if (bSmk) styleToggle(bSmk, cfg.smoke, 'Vol Smoke');
+        if (bSss) styleToggle(bSss, cfg.sss, 'Leaf SSS');
+        if (bCub) styleToggle(bCub, cfg.cube, 'Dyn CubeMap');
+        const slB = document.getElementById('sliderBloom');
+        const vlB = document.getElementById('valBloom');
+        if (slB) slB.value = cfg.bloom.toFixed(2);
+        if (vlB) vlB.textContent = cfg.bloom.toFixed(2);
+        highlightPillGroup('.fx-btn', 'fx', key, 'fx-btn');
+        if (persist) { try { localStorage.setItem('apex_fx_quality', key); } catch (_) {} }
+      }
+
+      function applyOverallGraphicsPreset(tier, persist) {
+        const key = OVERALL_GFX_PRESETS[tier] ? tier : (isMobilePerf ? 'med' : 'high');
+        const g = OVERALL_GFX_PRESETS[key];
+        state.resScale = parseFloat(g.res);
+        _adaptTier = 0;
+        highlightPillGroup('.res-btn', 'res', g.res, 'res-btn');
+        handleResize();
+        applyShadowQuality(g.shadow, persist);
+        applyFogQuality(g.fog, persist);
+        applyPlanarQuality(g.planar, persist);
+        applyLodQuality(g.lod, persist);
+        applyPomQuality(g.pom, persist);
+        applyFxQuality(g.fx, persist);
+        highlightPillGroup('.gfx-preset-btn', 'gfxPreset', key, 'gfx-preset-btn');
+        if (persist) {
+          try {
+            localStorage.setItem('apex_gfx_preset', key);
+            localStorage.setItem('apex_res_scale', g.res);
+          } catch (_) {}
+        }
+      }
+
+      document.querySelectorAll('.shadow-btn').forEach(btn => btn.addEventListener('click', () => applyShadowQuality(btn.dataset.shadow, true)));
+      document.querySelectorAll('.fog-btn').forEach(btn => btn.addEventListener('click', () => applyFogQuality(btn.dataset.fog, true)));
+      document.querySelectorAll('.lod-btn').forEach(btn => btn.addEventListener('click', () => applyLodQuality(btn.dataset.lod, true)));
+      document.querySelectorAll('.pom-btn').forEach(btn => btn.addEventListener('click', () => applyPomQuality(btn.dataset.pom, true)));
+      document.querySelectorAll('.fx-btn').forEach(btn => btn.addEventListener('click', () => applyFxQuality(btn.dataset.fx, true)));
+      document.querySelectorAll('.gfx-preset-btn').forEach(btn => btn.addEventListener('click', () => applyOverallGraphicsPreset(btn.dataset.gfxPreset, true)));
+
+      // Restore saved individual graphics tiers (or apply smart device defaults)
+      try {
+        const sRes = localStorage.getItem('apex_res_scale');
+        if (sRes) { state.resScale = parseFloat(sRes) || 1.0; highlightPillGroup('.res-btn', 'res', sRes, 'res-btn'); handleResize(); }
+        applyShadowQuality(localStorage.getItem('apex_shadow_quality') || (isMobilePerf ? 'med' : 'high'), false);
+        applyFogQuality(localStorage.getItem('apex_fog_quality') || 'med', false);
+        applyLodQuality(localStorage.getItem('apex_lod_quality') || (isMobilePerf ? 'med' : 'high'), false);
+        applyPomQuality(localStorage.getItem('apex_pom_quality') || 'med', false);
+        applyFxQuality(localStorage.getItem('apex_fx_quality') || 'med', false);
+        const sPreset = localStorage.getItem('apex_gfx_preset') || (isMobilePerf ? 'med' : 'high');
+        highlightPillGroup('.gfx-preset-btn', 'gfxPreset', sPreset, 'gfx-preset-btn');
+      } catch (_) {}
 
       // Shader feature toggles
       function styleToggle(btn, on, label) {
@@ -11059,14 +11430,11 @@
 
       function handleResize() {
         const w = Math.max(1, viewport.clientWidth), h = Math.max(1, viewport.clientHeight);
-        const baseCap = isMobilePerf ? (_perfDprDropped ? 1.35 : 1.55) : 1.85;
-        const maxDpr = Math.min(2.5, baseCap * Math.max(1.0, state.resScale || 1.0));
-        const dpr = Math.min((window.devicePixelRatio || 1) * (state.resScale || 1.0), maxDpr);
         camera.aspect = w / h; camera.updateProjectionMatrix();
-        renderer.setPixelRatio(dpr);
+        applyAdaptiveDpr();
         renderer.setSize(w, h);
         postUniforms.uTexelSize.value.set(1 / Math.max(1, w), 1 / Math.max(1, h));
-        reflectTarget.setSize(reflRes, reflRes);
+        reflectTarget.setSize(Math.max(16, reflRes), Math.max(16, reflRes));
         checkOrientation();
       }
       window.addEventListener('resize', handleResize);
