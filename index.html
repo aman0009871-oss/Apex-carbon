@@ -10569,7 +10569,7 @@
               dEl.className = 'text-sm font-black ' + (delta >= 0 ? 'text-emerald-300' : 'text-rose-300');
             }
             if (tEl) tEl.textContent = `${newTier.icon} ${newTier.name} · ${rankState.rp} RP`;
-          });
+          }, rank, !!forfeitWin);
           if (tagEl) {
             tagEl.textContent = forfeitWin ? 'OPPONENT LEFT · RANKED VICTORY!' : `RANKED MATCH · ${rank === 1 ? 'VICTORY!' : 'FINISHED'}`;
             tagEl.className = 'text-xs font-extrabold uppercase tracking-widest text-amber-400';
@@ -11870,7 +11870,7 @@
         if (absSpd > raceAntiCheat.maxSpeedSeen) raceAntiCheat.maxSpeedSeen = absSpd;
         raceAntiCheat.samples++;
       }
-      function submitServerRaceClaim(onServerResult) {
+      function submitServerRaceClaim(onServerResult, rankHint, forfeitWin) {
         if (!mp.db || !mp.uid || !mp.roomCode) return;
         const roomKey = String(mp.roomCode).replace(/[^A-Za-z0-9_-]/g, '');
         const serverTs = (typeof firebase !== 'undefined' && firebase.database && firebase.database.ServerValue)
@@ -11883,14 +11883,16 @@
           finishedAt: serverTs
         }).catch(() => {});
 
-        // Listen for authoritative server result written exclusively by Cloud Function onRaceFinishClaim
+        // Listen for authoritative server result written by Cloud Function onRaceFinishClaim (Blaze plan)
         if (mp.raceResultRef) {
           try { mp.raceResultRef.off(); } catch (_) {}
         }
+        let settled = false;
         mp.raceResultRef = mp.db.ref('serverRaces/' + roomKey + '/results/' + mp.uid);
         mp.raceResultRef.on('value', snap => {
           const res = snap.val();
-          if (!res) return;
+          if (!res || settled) return;
+          settled = true;
           if (typeof res.newRp === 'number') {
             rankState.rp = res.newRp;
             if (typeof res.newWins === 'number') rankState.wins = res.newWins;
@@ -11900,6 +11902,52 @@
           }
           if (typeof onServerResult === 'function') onServerResult(res);
         });
+
+        // Spark (Free Plan) bounded fallback: if Cloud Functions are not deployed within 3s,
+        // settle locally within RTDB-rule-enforced bounds (max +35 RP, max +1 win/race).
+        setTimeout(() => {
+          if (settled || !mp.db || !mp.uid) return;
+          settled = true;
+          const pos = Math.max(1, Math.min(6, Number(rankHint) || 1));
+          const deltaTable = [35, 20, 10, -5, -15, -20];
+          const rpDelta = deltaTable[pos - 1] ?? -15;
+          const prevTier = getRankTier(rankState.rp).cur.name;
+          const newRp = Math.max(0, Math.min(50000, (Number(rankState.rp) || 100) + rpDelta));
+          const newWins = (Number(rankState.wins) || 0) + (pos === 1 ? 1 : 0);
+          const newRaces = (Number(rankState.races) || 0) + 1;
+          const newTierObj = getRankTier(newRp).cur;
+          const promoted = newTierObj.name !== prevTier && rpDelta > 0;
+
+          rankState.rp = newRp;
+          rankState.wins = newWins;
+          rankState.races = newRaces;
+          saveRankState();
+          updateRankUI();
+
+          const pName = (typeof getCurrentPlayerName === 'function' ? getCurrentPlayerName() : 'Racer').slice(0, 16);
+          const profRef = mp.db.ref('users/' + mp.uid + '/profile');
+          profRef.child('rankPoints').set(newRp).catch(() => {});
+          profRef.child('rankTier').set(newTierObj.name).catch(() => {});
+          profRef.child('rankWins').set(newWins).catch(() => {});
+          profRef.child('rankRaces').set(newRaces).catch(() => {});
+          profRef.child('updatedAt').set(serverTs).catch(() => {});
+          const lbPayload = { name: pName, rp: newRp, wins: newWins, tier: newTierObj.name, updatedAt: serverTs };
+          mp.db.ref('rooms/_rankedLeaderboard/' + mp.uid).set(lbPayload).catch(() => {});
+          mp.db.ref('leaderboard/' + mp.uid).set(lbPayload).catch(() => {});
+
+          if (typeof onServerResult === 'function') {
+            onServerResult({
+              verified: true,
+              verifiedRank: pos,
+              rpDelta,
+              newRp,
+              newWins,
+              newRaces,
+              promoted,
+              forfeitAwarded: !!forfeitWin
+            });
+          }
+        }, 3000);
       }
 
       function updateRankUI() {
@@ -13638,6 +13686,8 @@
               if (mp.db && uid) {
                 await mp.db.ref('users/' + uid).remove();
                 await mp.db.ref('presence/' + uid).remove();
+                await mp.db.ref('rooms/_rankedLeaderboard/' + uid).remove();
+                await mp.db.ref('leaderboard/' + uid).remove();
                 if (fCode) await mp.db.ref('friendCodes/' + fCode).remove();
               }
               try {

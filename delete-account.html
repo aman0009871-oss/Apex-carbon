@@ -211,6 +211,8 @@
 
           await db.ref('users/' + uid).remove();
           await db.ref('presence/' + uid).remove();
+          await db.ref('rooms/_rankedLeaderboard/' + uid).remove();
+          await db.ref('leaderboard/' + uid).remove();
           if (friendCode) await db.ref('friendCodes/' + friendCode).remove();
 
           try {
