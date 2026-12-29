@@ -1238,6 +1238,32 @@
     </div>
   </div>
 
+  <!-- WEBVIEW-SAFE IN-APP ACCOUNT LOGIN / SIGN-UP MODAL (NO POPUP / NO WHITE SCREEN) -->
+  <div id="inAppAuthModal" class="fixed inset-0 z-[70] flex items-center justify-center p-4 bg-slate-950/85 backdrop-blur-md hidden">
+    <div class="glass-strong rounded-3xl p-5 max-w-sm w-full border border-sky-400/35 shadow-2xl space-y-3">
+      <div class="flex items-center justify-between">
+        <div>
+          <div class="text-[10px] font-black uppercase tracking-widest text-sky-400">Account Sync</div>
+          <h3 class="text-base font-black text-white">Sign In / Create Account</h3>
+        </div>
+        <button id="btnCloseInAppAuth" type="button" class="text-slate-400 hover:text-white text-sm font-bold px-2 py-1">✕</button>
+      </div>
+      <div id="inAppAuthHint" class="text-[11px] text-amber-200 bg-amber-500/15 border border-amber-400/30 rounded-xl px-3 py-2">
+        Google popup login is blocked inside Android WebView apps. Sign in with Email &amp; Password below (instant, no white screen) or open in Chrome for Google Login.
+      </div>
+      <div class="space-y-2">
+        <input id="inAppEmailInput" type="email" autocomplete="email" placeholder="Email address" class="w-full bg-slate-900/90 border border-white/15 rounded-xl px-3 py-2 text-xs text-white outline-none focus:border-sky-400" />
+        <input id="inAppPassInput" type="password" autocomplete="current-password" placeholder="Password (min 6 characters)" class="w-full bg-slate-900/90 border border-white/15 rounded-xl px-3 py-2 text-xs text-white outline-none focus:border-sky-400" />
+      </div>
+      <div id="inAppAuthStatus" class="hidden text-[11px] font-semibold px-3 py-2 rounded-xl bg-white/5 border border-white/10 text-emerald-300"></div>
+      <div class="grid grid-cols-2 gap-2">
+        <button id="btnInAppEmailLogin" type="button" class="bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black py-2.5 rounded-xl text-xs transition">Sign In</button>
+        <button id="btnInAppEmailSignup" type="button" class="bg-sky-500 hover:bg-sky-400 text-slate-950 font-black py-2.5 rounded-xl text-xs transition">Create Account</button>
+      </div>
+      <button id="btnInAppOpenChrome" type="button" class="w-full bg-white/10 hover:bg-white/20 border border-white/15 text-white font-bold py-2 rounded-xl text-xs transition">Open in Chrome for Google Sign-In</button>
+    </div>
+  </div>
+
   <!-- GLOBAL LIVE MULTIPLAYER PLAYER JOIN / LEAVE ACTIVITY BANNER -->
   <div id="mpActivityToast" class="fixed top-16 left-1/2 -translate-x-1/2 z-[65] pointer-events-none hidden transition-all duration-200">
     <div id="mpActivityToastInner" class="px-4 py-2 rounded-full bg-slate-900/95 border-2 border-emerald-400/75 text-emerald-200 text-xs font-black tracking-wide shadow-2xl shadow-emerald-500/25 backdrop-blur-md flex items-center gap-2 whitespace-nowrap">
@@ -17520,7 +17546,10 @@
 
       function isInAppOrWebViewBrowser() {
         const ua = navigator.userAgent || '';
-        return /\bwv\b|; wv\)|GSA\/|GoogleApp|FBAN|FBAV|Instagram|Line\/|MicroMessenger/i.test(ua);
+        if (/\bwv\b|; wv\)|GSA\/|GoogleApp|FBAN|FBAV|Instagram|Line\/|MicroMessenger/i.test(ua)) return true;
+        // Android WebView APKs often include 'Android' + 'Version/4.0 Chrome/' without full Chrome window APIs
+        if (/Android/i.test(ua) && /Version\/\d+\.\d+/i.test(ua)) return true;
+        return false;
       }
 
       const btnOpenChromeAuth = document.getElementById('btnOpenInChromeAuth');
@@ -17556,11 +17585,14 @@
           }
         }
 
-        // 2. Embedded Android WebView / Google App in-app browser cannot read device Google IDs directly:
-        // show the 1-tap Open in Chrome button so user gets all device Google accounts!
-        if (isInAppOrWebViewBrowser() && /Android/i.test(navigator.userAgent || '')) {
-          if (btnOpenChromeAuth) btnOpenChromeAuth.classList.remove('hidden');
-          showMpActivityBanner('Open in Chrome to view your device Google accounts', false);
+        // 2. CRITICAL: NEVER call signInWithPopup or signInWithRedirect inside Android WebView!
+        // Google OAuth blocks embedded WebViews and leaves them stuck on a blank white screen.
+        if (isInAppOrWebViewBrowser()) {
+          if (btnOpenChromeAuth && /Android/i.test(navigator.userAgent || '')) btnOpenChromeAuth.classList.remove('hidden');
+          const m = document.getElementById('inAppAuthModal');
+          if (m) m.classList.remove('hidden');
+          setMpStatus('bg-sky-400', 'Use Email Sign-In inside app or Open in Chrome for Google Login');
+          return;
         }
 
         if (btn) btn.disabled = true;
@@ -17620,6 +17652,62 @@
           mp.auth.signOut().then(() => setMpStatus('bg-emerald-400', 'Signed out — Switched to Guest mode'));
         }
       });
+
+      // Wire WebView-Safe In-App Email/Password Sign-In & Sign-Up Modal
+      const inAppAuthModal = document.getElementById('inAppAuthModal');
+      const inAppAuthStatus = document.getElementById('inAppAuthStatus');
+      function setInAppAuthMsg(msg, isErr) {
+        if (!inAppAuthStatus) return;
+        inAppAuthStatus.textContent = msg;
+        inAppAuthStatus.className = 'text-[11px] font-semibold px-3 py-2 rounded-xl bg-white/5 border border-white/10 ' + (isErr ? 'text-rose-300' : 'text-emerald-300');
+        inAppAuthStatus.classList.remove('hidden');
+      }
+      const btnCloseInApp = document.getElementById('btnCloseInAppAuth');
+      if (btnCloseInApp) btnCloseInApp.addEventListener('click', () => {
+        if (inAppAuthModal) inAppAuthModal.classList.add('hidden');
+      });
+      const btnInAppChrome = document.getElementById('btnInAppOpenChrome');
+      if (btnInAppChrome) btnInAppChrome.addEventListener('click', () => {
+        const curUrl = (window.location && /^https?:/.test(window.location.href))
+          ? window.location.href
+          : 'https://aman0009871-oss.github.io/Apex-carbon/';
+        const stripped = curUrl.replace(/^https?:\/\//, '');
+        window.location.href = `intent://${stripped}#Intent;scheme=https;package=com.android.chrome;end`;
+      });
+      function runInAppEmailAuth(isCreate) {
+        if (!mp.auth) { setInAppAuthMsg('Firebase Auth unavailable', true); return; }
+        const email = (document.getElementById('inAppEmailInput').value || '').trim();
+        const pass = (document.getElementById('inAppPassInput').value || '');
+        if (!email || !email.includes('@')) { setInAppAuthMsg('Please enter a valid email address.', true); return; }
+        if (pass.length < 6) { setInAppAuthMsg('Password must be at least 6 characters.', true); return; }
+        setInAppAuthMsg(isCreate ? 'Creating account...' : 'Signing in...', false);
+        const prom = isCreate
+          ? mp.auth.createUserWithEmailAndPassword(email, pass)
+          : mp.auth.signInWithEmailAndPassword(email, pass);
+        prom.then(res => {
+          if (res && res.user) {
+            bindUserSocialProfile(res.user.uid, res.user);
+            setInAppAuthMsg('Signed in successfully!', false);
+            setMpStatus('bg-emerald-400', 'Signed in as ' + email);
+            setTimeout(() => { if (inAppAuthModal) inAppAuthModal.classList.add('hidden'); }, 700);
+          }
+        }).catch(err => {
+          const code = (err && err.code) || '';
+          if (code === 'auth/operation-not-allowed') {
+            setInAppAuthMsg('Enable Email/Password in Firebase Console → Authentication → Sign-in method.', true);
+          } else if (code === 'auth/email-already-in-use') {
+            setInAppAuthMsg('Email already registered — tap Sign In instead.', true);
+          } else if (code === 'auth/user-not-found' || code === 'auth/wrong-password' || code === 'auth/invalid-credential') {
+            setInAppAuthMsg('Invalid email or password. Try again or tap Create Account.', true);
+          } else {
+            setInAppAuthMsg('Sign-in failed: ' + ((err && err.message) || code), true);
+          }
+        });
+      }
+      const btnEmailIn = document.getElementById('btnInAppEmailLogin');
+      if (btnEmailIn) btnEmailIn.addEventListener('click', () => runInAppEmailAuth(false));
+      const btnEmailUp = document.getElementById('btnInAppEmailSignup');
+      if (btnEmailUp) btnEmailUp.addEventListener('click', () => runInAppEmailAuth(true));
 
       // In-App Account Deletion Flow (Firebase Auth + RTDB + Local Data Purge)
       const delModal = document.getElementById('deleteAccountModal');
