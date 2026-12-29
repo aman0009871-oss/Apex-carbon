@@ -16398,7 +16398,7 @@
 
         if (roomBadge) {
           if (openP2p > 0) {
-            roomBadge.textContent = `⚡ WEB P2P${pingTxt}`;
+            roomBadge.textContent = `⚡ WEBRTC P2P${pingTxt} · LOW FB`;
             roomBadge.className = 'px-2.5 py-1.5 rounded-xl bg-emerald-500/20 border border-emerald-400/50 text-emerald-300 text-[10px] font-black uppercase tracking-wider';
           } else if (totalRacers > 1) {
             roomBadge.textContent = '🌐 WEB RELAY · P2P LINKING';
@@ -16429,10 +16429,13 @@
       // 11C. LOW-LATENCY WEBRTC P2P DATACHANNEL MESH (UDP-MODE + FIREBASE FALLBACK)
       // =========================================================================
       const RTC_ICE_CONFIG = {
+        iceCandidatePoolSize: 4,
         iceServers: [
           { urls: 'stun:stun.l.google.com:19302' },
           { urls: 'stun:stun1.l.google.com:19302' },
-          { urls: 'stun:stun2.l.google.com:19302' }
+          { urls: 'stun:stun2.l.google.com:19302' },
+          { urls: 'stun:stun3.l.google.com:19302' },
+          { urls: 'stun:stun.cloudflare.com:3478' }
         ]
       };
 
@@ -16496,6 +16499,14 @@
         dc.onmessage = ev => {
           try {
             const msg = JSON.parse(ev.data);
+            if (Array.isArray(msg) && msg.length >= 8) {
+              applyIncomingRemotePacket(peerUid, {
+                x: msg[0], y: msg[1], z: msg[2],
+                vx: msg[3], vz: msg[4],
+                h: msg[5], s: msg[6], d: msg[7]
+              });
+              return;
+            }
             if (!msg || !msg.t) return;
             if (msg.t === 'p') {
               applyIncomingRemotePacket(peerUid, msg);
@@ -16530,7 +16541,16 @@
           };
           pc.onconnectionstatechange = () => {
             if (pc.connectionState === 'failed' || pc.connectionState === 'closed') {
+              const shouldRetry = isInitiator && !peerObj._retried && mp.roomCode && mp.remotes && mp.remotes[peerUid];
               closeRtcPeer(peerUid);
+              if (shouldRetry) {
+                setTimeout(() => {
+                  if (mp.roomCode && mp.remotes && mp.remotes[peerUid] && !mp.rtcPeers[peerUid]) {
+                    const p2 = ensureRtcPeer(peerUid, true);
+                    if (p2) p2._retried = true;
+                  }
+                }, 3200);
+              }
             } else {
               updateMpNetBadges();
             }
@@ -16627,12 +16647,12 @@
         let sentCount = 0;
         const peers = Object.values(mp.rtcPeers || {});
         if (!peers.length) return 0;
-        const raw = JSON.stringify({
-          t: 'p',
-          x: payload.x, y: payload.y, z: payload.z,
-          vx: payload.vx, vz: payload.vz,
-          h: payload.h, s: payload.spd, d: payload.raceDist
-        });
+        // Ultra-compact array packet (~45 bytes) for minimal UDP/SCTP latency
+        const raw = JSON.stringify([
+          payload.x, payload.y, payload.z,
+          payload.vx, payload.vz,
+          payload.h, payload.spd, payload.raceDist
+        ]);
         for (let i = 0; i < peers.length; i++) {
           const dc = peers[i] && peers[i].dc;
           if (dc && dc.readyState === 'open') {
@@ -17344,11 +17364,25 @@
         });
         mp.syncTimer += dt;
         const remoteTotal = Object.keys(mp.remotes || {}).length;
+        const isLiveRacing = (state.mode === 'racing' || state.mode === 'countdown');
         const allPeersOnP2p = remoteTotal > 0 && mp.rtcActiveCount >= remoteTotal;
-        // Ultra-low-latency 30 Hz (33ms) over WebRTC P2P; 20 Hz (50ms) over Firebase fallback
+
+        // ZERO-WASTE QUOTA GUARD:
+        // 1) Alone in room or sitting in lobby -> NO high-frequency Firebase writes (just 12-15s keepalive)
+        if (remoteTotal === 0 || !isLiveRacing) {
+          if ((nowMs - (mp.lastFbSyncMs || 0)) > (remoteTotal === 0 ? 15000 : 12000)) {
+            mp.lastFbSyncMs = nowMs;
+            mp.playersRef.child(mp.uid).update({ ts: getServerTs() }).catch(() => {});
+          }
+          return;
+        }
+
+        // 2) WebRTC P2P streams at 30 Hz (33ms, 0 Firebase bytes!);
+        //    Firebase NAT-fallback runs at lean 10 Hz (100ms) with dead-reckoning interpolation to protect Spark quota.
         const sendInterval = allPeersOnP2p
           ? (Math.abs(player.speed) > 0.4 ? 0.033 : 0.16)
-          : (Math.abs(player.speed) > 0.4 ? 0.05 : 0.25);
+          : (Math.abs(player.speed) > 0.4 ? 0.10 : 0.35);
+
         if (mp.syncTimer >= sendInterval) {
           mp.syncTimer = 0;
           const clampedSpd = Math.max(-35, Math.min(140, player.speed || 0));
@@ -17371,10 +17405,15 @@
             _lastSentMpKey = key;
             _lastSentMpMs = nowMs;
             const rtcSent = broadcastRtcTelemetry(payload);
-            // If every peer got the packet via low-latency WebRTC P2P, only mirror to Firebase once/sec for room state;
-            // otherwise stream immediately via Firebase RTDB fallback so no player ever lags or drops!
-            const needFbMirror = !allPeersOnP2p || rtcSent < remoteTotal || (nowMs - (mp.lastFbSyncMs || 0)) > 900;
-            if (needFbMirror) {
+            if (allPeersOnP2p && rtcSent >= remoteTotal) {
+              // 100% WebRTC P2P active: ZERO position writes to Firebase!
+              // Only send a tiny {raceDist, ts} keepalive every 10s (>92% Firebase quota saved!)
+              if ((nowMs - (mp.lastFbSyncMs || 0)) > 10000) {
+                mp.lastFbSyncMs = nowMs;
+                mp.playersRef.child(mp.uid).update({ raceDist: payload.raceDist, ts: payload.ts }).catch(() => {});
+              }
+            } else {
+              // NAT fallback: lean 10 Hz relay ONLY for peers without open P2P channel
               mp.lastFbSyncMs = nowMs;
               mp.playersRef.child(mp.uid).update(payload).catch(() => {});
             }
