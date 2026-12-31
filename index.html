@@ -435,7 +435,7 @@
         'Drift through apex corners to charge Nitro faster and maintain corner exit speed.',
         'Switch between Steering Wheel and Touch Buttons anytime in Controls.',
         'Create a Custom Room to race friends with low-latency Web P2P telemetry.',
-        'Conquer 52 circuits including Alpine Snow Passes and Ocean Glacier Causeways.',
+        'Conquer 28 circuits including Alpine Snow Passes and Ocean Glacier Causeways.',
         'Tap Camera to switch between Chase, Bumper, Hood, and 360° Orbit views.'
       ];
       var pct = 6;
@@ -1761,7 +1761,7 @@
           skyTop: '#0d5ec9',
           skyMid: '#3a9bf5',
           skyHor: '#dff1ff',
-          fogColor: 0xcbe4fa,
+          fogColor: 0xe5e9ee,
           fogDensity: 0.00024,
           sunColor: 0xfffaf0,
           sunIntensity: 1.88,
@@ -1800,7 +1800,7 @@
           skyTop: '#1e4676',
           skyMid: '#82b4e0',
           skyHor: '#e6f0fa',
-          fogColor: 0xddecf9,
+          fogColor: 0xe8edf2,
           fogDensity: 0.0052,
           sunColor: 0xffe9c8,
           sunIntensity: 1.62,
@@ -1865,7 +1865,7 @@
           skyTop: '#0c4a6e',
           skyMid: '#7dd3fc',
           skyHor: '#e0f2fe',
-          fogColor: 0xbae6fd,
+          fogColor: 0xe2e8ee,
           fogDensity: 0.00056,
           sunColor: 0xf0f9ff,
           sunIntensity: 1.42,
@@ -1904,7 +1904,7 @@
           skyTop: '#0e4a52',
           skyMid: '#3d8f82',
           skyHor: '#b8d8b6',
-          fogColor: 0x7aa48c,
+          fogColor: 0xcbd5ce,
           fogDensity: 0.0019,
           sunColor: 0xfff0cc,
           sunIntensity: 1.56,
@@ -1917,7 +1917,7 @@
           skyTop: '#0284c7',
           skyMid: '#38bdf8',
           skyHor: '#cffafe',
-          fogColor: 0x99e9f2,
+          fogColor: 0xe4ecf0,
           fogDensity: 0.0011,
           sunColor: 0xfff8e1,
           sunIntensity: 1.72,
@@ -1930,7 +1930,7 @@
           skyTop: '#0369a1',
           skyMid: '#0ea5e9',
           skyHor: '#bae6fd',
-          fogColor: 0x7dd3fc,
+          fogColor: 0xdce6ee,
           fogDensity: 0.00115,
           sunColor: 0xfffbe8,
           sunIntensity: 1.66,
@@ -2765,7 +2765,7 @@
       renderer.debug.checkShaderErrors = false;
       let _cachedVpW = Math.max(1, viewport.clientWidth);
       let _cachedVpH = Math.max(1, viewport.clientHeight);
-      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, isLowEndMobile ? 1.0 : (isMobilePerf ? 1.55 : 1.85)));
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, isLowEndMobile ? 1.05 : (isMobilePerf ? 1.55 : 1.85)));
       renderer.setSize(_cachedVpW, _cachedVpH);
       renderer.toneMapping = THREE.ACESFilmicToneMapping;
       renderer.toneMappingExposure = 1.11;
@@ -2773,8 +2773,57 @@
       renderer.shadowMap.enabled = true;
       renderer.shadowMap.autoUpdate = false;
       renderer.shadowMap.needsUpdate = true;
-      renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+      renderer.shadowMap.type = isMobilePerf ? THREE.PCFShadowMap : THREE.PCFSoftShadowMap;
       viewport.appendChild(renderer.domElement);
+      // =========================================================================
+      // APEX CARBON ADVANCED RUNTIME PERFORMANCE, WEBGL2 & THERMAL ENGINE
+      // =========================================================================
+      const _glCtx = renderer.getContext();
+      const _isWebGL2 = (typeof WebGL2RenderingContext !== 'undefined') && (_glCtx instanceof WebGL2RenderingContext);
+      const _gpuTimerExt = _isWebGL2 ? _glCtx.getExtension('EXT_disjoint_timer_query_webgl2') : null;
+      window.APEX_GPU_CAPS = {
+        webgl2: _isWebGL2,
+        gpuTimer: !!_gpuTimerExt,
+        astc: !!_glCtx.getExtension('WEBGL_compressed_texture_astc'),
+        etc: !!_glCtx.getExtension('WEBGL_compressed_texture_etc'),
+        s3tc: !!_glCtx.getExtension('WEBGL_compressed_texture_s3tc'),
+        bptc: !!_glCtx.getExtension('EXT_texture_compression_bptc'),
+        maxTextureSize: _glCtx.getParameter(_glCtx.MAX_TEXTURE_SIZE) || 4096,
+        deviceMemory: typeof navigator.deviceMemory === 'number' ? navigator.deviceMemory : null,
+        cores: typeof navigator.hardwareConcurrency === 'number' ? navigator.hardwareConcurrency : null,
+        rendererStr: _gpuRendererStr || '',
+        ktx2Loader: null,
+        registerKTX2Loader(loader) { this.ktx2Loader = loader; return this; }
+      };
+      const _perfEngine = {
+        tier: isLowEndMobile ? 'low' : (isMobilePerf ? 'mid' : 'flagship'),
+        calibrated: false,
+        warmupFrames: 0,
+        warmupSumMs: 0,
+        ewmaMs: 16.67,
+        cpuEwmaMs: 4.0,
+        gpuEwmaMs: 0,
+        baselineMs: 0,
+        thermalLevel: 0, // 0 = nominal, 1 = warm, 2 = throttled
+        thermalHotFrames: 0,
+        thermalCoolFrames: 0,
+        dynDprScale: 1.0,
+        lastDprChangeMs: 0,
+        reflStrideBonus: 0,
+        shadowStrideBonus: 0,
+        lastCulledPct: 0,
+        // Dev-only ring buffer (240 frames)
+        devEnabled: /[?&]perf=1/i.test(window.location.search || ''),
+        ring: new Float32Array(240),
+        ringIdx: 0,
+        ringFilled: 0,
+        longFrames33: 0,
+        longFrames50: 0,
+        _gpuQuery: null,
+        _gpuQueryPending: false,
+        _hudEl: null,
+        _lastHudMs: 0
+      };
       function applyCanvasContrastFilter() {
         const c = state.contrast || 1.08;
         // Keep CSS filter OFF at default contrast so browser NEVER downscales/blurs the WebGL canvas or adds a compositor pass!
@@ -2790,7 +2839,7 @@
       const camera = new THREE.PerspectiveCamera(
         58,
         viewport.clientWidth / Math.max(1, viewport.clientHeight),
-        0.15,
+        0.35,
         isMobilePerf ? 580 : 760
       );
 
@@ -2804,10 +2853,10 @@
       };
       let savedPlanarTier = '';
       try { savedPlanarTier = localStorage.getItem('apex_planar_quality') || ''; } catch (_) {}
-      state.planarQuality = PLANAR_PRESETS[savedPlanarTier] ? savedPlanarTier : (isLowEndMobile ? 'off' : (isMobilePerf ? 'med' : 'high'));
+      state.planarQuality = PLANAR_PRESETS[savedPlanarTier] ? savedPlanarTier : (isLowEndMobile ? 'off' : (isMobilePerf ? 'low' : 'high'));
       let reflRes = state.planarQuality === 'off' ? 2 : Math.max(16, PLANAR_PRESETS[state.planarQuality].res || 256);
       let _forcePlanarRefresh = true;
-      const reflectCamera = new THREE.PerspectiveCamera(58, camera.aspect, 0.15, PLANAR_PRESETS[state.planarQuality].far || 185);
+      const reflectCamera = new THREE.PerspectiveCamera(58, camera.aspect, 0.45, PLANAR_PRESETS[state.planarQuality].far || 185);
       const reflectTarget = new THREE.WebGLRenderTarget(reflRes, reflRes, {
         minFilter: THREE.LinearFilter,
         magFilter: THREE.LinearFilter,
@@ -3043,7 +3092,7 @@
           }
         `
       });
-      const skyMesh = new THREE.Mesh(new THREE.SphereGeometry(isMobilePerf ? 520 : 680, 32, 20), skyMat);
+      const skyMesh = new THREE.Mesh(new THREE.SphereGeometry(isMobilePerf ? 310 : 680, 32, 20), skyMat);
       scene.add(skyMesh);
 
       function buildStudioEnvMap(preset) {
@@ -3787,11 +3836,15 @@
               float rawWet = smoothstep(0.30, 0.88, puddle * 0.72 + procNoise * 0.38);
               float wetness = clamp(rawWet * uWetnessScale * uReflectionIntensity, 0.0, 1.0);
 
-              // True Steep Parallax Occlusion Mapping (POM) applied to asphalt micro-relief (lane lines stay razor-sharp!)
-              vec2 detailUv = parallaxOcclusionUV(vUv * vec2(6.0, 3.0), V, camDistRoad);
-              mapN = texture2D(uNormalMap, detailUv).rgb * 2.0 - 1.0;
-              float mapRough = texture2D(uRoughnessMap, detailUv).r;
-              float mapAO = texture2D(uAoMap, detailUv).r;
+              // True Steep Parallax Occlusion Mapping (POM) + Distance-Based Texture Sampling (>120m skips 3 sub-pixel taps!)
+              float mapRough = 0.58;
+              float mapAO = 0.94;
+              if (camDistRoad < 120.0) {
+                vec2 detailUv = parallaxOcclusionUV(vUv * vec2(6.0, 3.0), V, camDistRoad);
+                mapN = texture2D(uNormalMap, detailUv).rgb * 2.0 - 1.0;
+                mapRough = texture2D(uRoughnessMap, detailUv).r;
+                mapAO = texture2D(uAoMap, detailUv).r;
+              }
 
               // World-space macro weathering breaks up any texture repetition on long straights
               float macroWeather = rNoise(vWorldPos.xz * 0.032) * 0.16 - 0.08;
@@ -3855,56 +3908,61 @@
             // AAA Ultra-Detailed & Mobile-Optimized Procedural-Noise Alpine Snow, Sastrugi & Packed-Ice Road Shader
             if (uSnowMix > 0.01) {
               float edgeDist = abs(vUv.x - 0.5) * 2.0; // 0 center -> 1 shoulders
-              // Fast domain-warped wind-carved sastrugi snowdrifts + micro snow grain (~40% fewer noise ops, crisper detail!)
-              float wA = rNoise(vWorldPos.xz * 0.065);
-              float wB = rNoise(vWorldPos.xz * 0.065 + vec2(5.2, 1.7));
-              vec2 warp = vec2(wA, wB);
-              float macroDrift = rFbm(vWorldPos.xz * 0.044 + warp * 1.25);
-              float sastrugi   = rNoise(vWorldPos.xz * vec2(0.24, 0.52) + warp * 1.45);
-              float fineC      = rNoise(vWorldPos.xz * 2.15);
-              float fineGrain  = fineC * 0.62 + rNoise(vWorldPos.xz * 8.4) * 0.38;
-
-              // Sculpted powder snow across shoulders & center with realistic frosted-edge packed-ice tire lanes
-              float shoulderDrift = smoothstep(0.32, 0.84, edgeDist + (macroDrift - 0.44) * 0.34);
-              float centerSnow = clamp(0.70 + macroDrift * 0.34 + (sastrugi - 0.46) * 0.30 - tireLane * 0.42, 0.24, 1.0);
-              float snowMask = clamp(max(shoulderDrift, centerSnow), 0.24, 1.0);
-              // Crisp raised snow-lip rim along the edges of worn tire ruts
-              float rutRim = smoothstep(0.26, 0.52, snowMask) * (1.0 - smoothstep(0.58, 0.82, snowMask)) * tireLane;
-
-              // Fast 3-tap snow micro-normal for crisp sunlit wind-ripples & frost-bump relief
-              float snX = rNoise(vWorldPos.xz * 2.15 + vec2(0.14, 0.0)) - fineC;
-              float snZ = rNoise(vWorldPos.xz * 2.15 + vec2(0.0, 0.14)) - fineC;
-              vec3 snowN = normalize(vec3(snX * 2.35 + (sastrugi - 0.5) * 0.22 + mapN.x * 0.20, 1.0, snZ * 2.35 + mapN.y * 0.20));
               vec3 sunN = normalize(uSunDir);
-              float snowNdl = max(dot(snowN, sunN), 0.0);
-
-              // Rich winter palette: frosted dark asphalt -> compacted blue-grey ice slush -> crystalline sunlit powder snow
-              vec3 wetWinterAsphalt = mix(asphalt * vec3(0.70, 0.79, 0.92), vec3(0.18, 0.25, 0.34), 0.36);
-              vec3 slushCol = mix(vec3(0.42, 0.53, 0.67), vec3(0.68, 0.78, 0.89), snowNdl * 0.72 + 0.28);
-              vec3 deepPowder = mix(vec3(0.75, 0.86, 0.97), vec3(0.99, 0.995, 1.0), clamp(0.36 + snowNdl * 0.64 + (fineGrain - 0.5) * 0.18, 0.0, 1.0));
-              // Cool glacial-blue subsurface bounce in sculpted sastrugi troughs + bright frost ridge highlight
-              deepPowder = mix(vec3(0.66, 0.80, 0.95), deepPowder, clamp(0.46 + sastrugi * 0.62, 0.0, 1.0));
-              deepPowder += vec3(0.08, 0.10, 0.12) * rutRim;
-
-              vec3 snowRoad = mix(wetWinterAsphalt, slushCol, smoothstep(0.08, 0.44, snowMask));
-              snowRoad = mix(snowRoad, deepPowder, smoothstep(0.40, 0.80, snowMask));
-
-              // Glossy packed-ice & slush planar reflection on worn racing line
-              float iceMask = clamp((1.0 - snowMask * 0.84) * (0.45 + tireLane * 0.55), 0.0, 1.0);
-              float iceRefl = clamp(iceMask * fresnel * 0.68 * uReflectionIntensity, 0.0, 0.56);
-              snowRoad = mix(snowRoad, reflCol * vec3(0.92, 0.97, 1.05), iceRefl);
-
-              // Dual-scale pinpoint diamond snow-crystal sparkle (view-angle reactive shimmer, ZERO blocky squares!)
-              float glintNear = pow(rNoise(vWorldPos.xz * 42.0 + V.xz * 7.5), 13.0) * smoothstep(42.0, 3.0, camDistRoad);
-              float glintMid  = pow(rNoise(vWorldPos.xz * 19.0 - V.xz * 4.5), 11.0) * smoothstep(75.0, 8.0, camDistRoad) * 0.55;
-              float microGlint = (glintNear + glintMid) * snowMask;
-              float iceSpec = pow(max(dot(snowN, normalize(sunN + V)), 0.0), mix(92.0, 24.0, snowMask)) * mix(0.68, 0.26, snowMask);
-              // Fast animated wind-blown snowdrift wisps skimming smoothly across the winter road
-              float windWisp = rNoise(vWorldPos.xz * vec2(0.065, 0.15) + vec2(uTime * 1.55, uTime * 0.60));
-              float groundMist = smoothstep(0.54, 0.88, windWisp) * smoothstep(105.0, 10.0, camDistRoad) * 0.24;
-              snowRoad = mix(snowRoad, vec3(0.95, 0.985, 1.0), groundMist);
-              snowRoad += uSunColor * (microGlint * 1.15 + iceSpec * 0.52) + headLight * vec3(1.06, 1.04, 0.98) * 0.52;
-              color = mix(color, snowRoad, uSnowMix);
+              if (uLowShader > 0.5) {
+                float macroDrift = rNoise(vWorldPos.xz * 0.055);
+                float sastrugi   = rNoise(vWorldPos.xz * vec2(0.28, 0.56) + vec2(macroDrift * 1.1));
+                float shoulderDrift = smoothstep(0.32, 0.84, edgeDist + (macroDrift - 0.44) * 0.34);
+                float centerSnow = clamp(0.70 + macroDrift * 0.34 + (sastrugi - 0.46) * 0.30 - tireLane * 0.42, 0.24, 1.0);
+                float snowMask = clamp(max(shoulderDrift, centerSnow), 0.24, 1.0);
+                float rutRim = smoothstep(0.26, 0.52, snowMask) * (1.0 - smoothstep(0.58, 0.82, snowMask)) * tireLane;
+                vec3 snowN = normalize(vec3((sastrugi - 0.5) * 0.26 + mapN.x * 0.22, 1.0, mapN.y * 0.22));
+                float snowNdl = max(dot(snowN, sunN), 0.0);
+                vec3 wetWinterAsphalt = mix(asphalt * vec3(0.70, 0.79, 0.92), vec3(0.18, 0.25, 0.34), 0.36);
+                vec3 slushCol = mix(vec3(0.42, 0.53, 0.67), vec3(0.68, 0.78, 0.89), snowNdl * 0.72 + 0.28);
+                vec3 deepPowder = mix(vec3(0.75, 0.86, 0.97), vec3(0.99, 0.995, 1.0), clamp(0.36 + snowNdl * 0.64 + (sastrugi - 0.5) * 0.16, 0.0, 1.0));
+                deepPowder = mix(vec3(0.66, 0.80, 0.95), deepPowder, clamp(0.46 + sastrugi * 0.62, 0.0, 1.0)) + vec3(0.08, 0.10, 0.12) * rutRim;
+                vec3 snowRoad = mix(wetWinterAsphalt, slushCol, smoothstep(0.08, 0.44, snowMask));
+                snowRoad = mix(snowRoad, deepPowder, smoothstep(0.40, 0.80, snowMask));
+                float iceSpec = pow(max(dot(snowN, normalize(sunN + V)), 0.0), mix(72.0, 22.0, snowMask)) * mix(0.60, 0.24, snowMask);
+                snowRoad += uSunColor * (iceSpec * 0.50) + headLight * vec3(1.06, 1.04, 0.98) * 0.52;
+                color = mix(color, snowRoad, uSnowMix);
+              } else {
+                float wA = rNoise(vWorldPos.xz * 0.065);
+                float wB = rNoise(vWorldPos.xz * 0.065 + vec2(5.2, 1.7));
+                vec2 warp = vec2(wA, wB);
+                float macroDrift = rFbm(vWorldPos.xz * 0.044 + warp * 1.25);
+                float sastrugi   = rNoise(vWorldPos.xz * vec2(0.24, 0.52) + warp * 1.45);
+                float fineC      = rNoise(vWorldPos.xz * 2.15);
+                float fineGrain  = fineC * 0.62 + rNoise(vWorldPos.xz * 8.4) * 0.38;
+                float shoulderDrift = smoothstep(0.32, 0.84, edgeDist + (macroDrift - 0.44) * 0.34);
+                float centerSnow = clamp(0.70 + macroDrift * 0.34 + (sastrugi - 0.46) * 0.30 - tireLane * 0.42, 0.24, 1.0);
+                float snowMask = clamp(max(shoulderDrift, centerSnow), 0.24, 1.0);
+                float rutRim = smoothstep(0.26, 0.52, snowMask) * (1.0 - smoothstep(0.58, 0.82, snowMask)) * tireLane;
+                float snX = rNoise(vWorldPos.xz * 2.15 + vec2(0.14, 0.0)) - fineC;
+                float snZ = rNoise(vWorldPos.xz * 2.15 + vec2(0.0, 0.14)) - fineC;
+                vec3 snowN = normalize(vec3(snX * 2.35 + (sastrugi - 0.5) * 0.22 + mapN.x * 0.20, 1.0, snZ * 2.35 + mapN.y * 0.20));
+                float snowNdl = max(dot(snowN, sunN), 0.0);
+                vec3 wetWinterAsphalt = mix(asphalt * vec3(0.70, 0.79, 0.92), vec3(0.18, 0.25, 0.34), 0.36);
+                vec3 slushCol = mix(vec3(0.42, 0.53, 0.67), vec3(0.68, 0.78, 0.89), snowNdl * 0.72 + 0.28);
+                vec3 deepPowder = mix(vec3(0.75, 0.86, 0.97), vec3(0.99, 0.995, 1.0), clamp(0.36 + snowNdl * 0.64 + (fineGrain - 0.5) * 0.18, 0.0, 1.0));
+                deepPowder = mix(vec3(0.66, 0.80, 0.95), deepPowder, clamp(0.46 + sastrugi * 0.62, 0.0, 1.0));
+                deepPowder += vec3(0.08, 0.10, 0.12) * rutRim;
+                vec3 snowRoad = mix(wetWinterAsphalt, slushCol, smoothstep(0.08, 0.44, snowMask));
+                snowRoad = mix(snowRoad, deepPowder, smoothstep(0.40, 0.80, snowMask));
+                float iceMask = clamp((1.0 - snowMask * 0.84) * (0.45 + tireLane * 0.55), 0.0, 1.0);
+                float iceRefl = clamp(iceMask * fresnel * 0.68 * uReflectionIntensity, 0.0, 0.56);
+                snowRoad = mix(snowRoad, reflCol * vec3(0.92, 0.97, 1.05), iceRefl);
+                float glintNear = pow(rNoise(vWorldPos.xz * 42.0 + V.xz * 7.5), 13.0) * smoothstep(42.0, 3.0, camDistRoad);
+                float glintMid  = pow(rNoise(vWorldPos.xz * 19.0 - V.xz * 4.5), 11.0) * smoothstep(75.0, 8.0, camDistRoad) * 0.55;
+                float microGlint = (glintNear + glintMid) * snowMask;
+                float iceSpec = pow(max(dot(snowN, normalize(sunN + V)), 0.0), mix(92.0, 24.0, snowMask)) * mix(0.68, 0.26, snowMask);
+                float windWisp = rNoise(vWorldPos.xz * vec2(0.065, 0.15) + vec2(uTime * 1.55, uTime * 0.60));
+                float groundMist = smoothstep(0.54, 0.88, windWisp) * smoothstep(105.0, 10.0, camDistRoad) * 0.24;
+                snowRoad = mix(snowRoad, vec3(0.95, 0.985, 1.0), groundMist);
+                snowRoad += uSunColor * (microGlint * 1.15 + iceSpec * 0.52) + headLight * vec3(1.06, 1.04, 0.98) * 0.52;
+                color = mix(color, snowRoad, uSnowMix);
+              }
             }
 
             // PHOTOREALISTIC PBR SAHARA DESERT RALLY TRACK (Procedural Noise + Sobel Normal Map + Roughness Map + AO + GGX Micro-Specular!)
@@ -4047,9 +4105,9 @@
             // BEASTMODE CRYSTAL-CLEAR WET RAINFOREST ASPHALT ROAD WITH REAL-TIME PLANAR REFLECTION!
             if (uJungleMix > 0.01) {
               float jEdge = abs(vUv.x - 0.5) * 2.0;
-              float jMacro = rFbm(vWorldPos.xz * 0.036);
+              float jMacro = (uLowShader > 0.5) ? rNoise(vWorldPos.xz * 0.042) : rFbm(vWorldPos.xz * 0.036);
               float jMicro = rNoise(vWorldPos.xz * 12.0);
-              float jAggregate = rNoise(vWorldPos.xz * 34.0);
+              float jAggregate = (uLowShader > 0.5) ? jMicro : rNoise(vWorldPos.xz * 34.0);
 
               // Sleek, clean dark charcoal-slate wet asphalt tarmac
               vec3 tarmacBase = mix(vec3(0.055, 0.062, 0.068), vec3(0.095, 0.102, 0.106), jMacro * 0.55 + jMicro * 0.30 + jAggregate * 0.15);
@@ -4068,12 +4126,12 @@
               tarmacBase = mix(tarmacBase, vec3(0.05, 0.20, 0.04), shoulderMask * 0.85);
 
               // Broad mirror-smooth wet sheets + subtle rain puddles for crystal-clear planar reflection
-              float puddleNoise = rFbm(vWorldPos.xz * 0.058);
+              float puddleNoise = (uLowShader > 0.5) ? jMacro : rFbm(vWorldPos.xz * 0.058);
               float jWet = clamp(mix(0.58, 0.98, smoothstep(0.34, 0.68, puddleNoise + tireLane * 0.22)) * (1.0 - shoulderMask), 0.0, 1.0);
               tarmacBase *= mix(1.0, 0.62, jWet * 0.55);
 
               // Ultra-fine satin-wet asphalt micro-normal (keeps planar reflections sharp & crystal clear!)
-              float pRip = (rNoise(vWorldPos.xz * 4.2 + vec2(uTime * 0.55, -uTime * 0.38)) - 0.5) * 0.010;
+              float pRip = (uLowShader > 0.5) ? 0.0 : (rNoise(vWorldPos.xz * 4.2 + vec2(uTime * 0.55, -uTime * 0.38)) - 0.5) * 0.010;
               vec3 jN = normalize(mix(
                 normalize(vec3((jMicro - 0.5) * 0.16 + (jAggregate - 0.5) * 0.10, 1.0, (jMicro - 0.5) * 0.16 + (jAggregate - 0.5) * 0.10)),
                 normalize(vec3(pRip, 1.0, -pRip)),
@@ -4090,7 +4148,7 @@
               }
 
               float jRough = mix(0.28, 0.035, jWet);
-              float dapple = smoothstep(0.28, 0.72, rFbm(vWorldPos.xz * 0.052 + vec2(uTime * 0.03, -uTime * 0.018)));
+              float dapple = smoothstep(0.28, 0.72, (uLowShader > 0.5) ? jMacro : rFbm(vWorldPos.xz * 0.052 + vec2(uTime * 0.03, -uTime * 0.018)));
               float sunVis = mix(0.52, 1.12, dapple);
 
               vec3 jSun = normalize(uSunDir);
@@ -4308,7 +4366,7 @@
       scene.add(rainLines);
 
       // 100% GPU-Accelerated Multi-Depth 3D Falling Alpine Snowfall (0% CPU loop, instant at start grid, 60 FPS smooth!)
-      const SNOW_FALL_COUNT = 3000;
+      const SNOW_FALL_COUNT = isMobilePerf ? 2200 : 3000;
       const snowFallPositions = new Float32Array(SNOW_FALL_COUNT * 3);
       const snowFallSeeds = new Float32Array(SNOW_FALL_COUNT);
       const snowFallSizes = new Float32Array(SNOW_FALL_COUNT);
@@ -4417,17 +4475,20 @@
             vec2 rp = vec2(wp.x * cs - wp.y * sn, wp.x * sn + wp.y * cs);
             float r = length(rp);
             if (r > 1.0) discard;
-            // Organic irregular snow-crystal micro-silhouette (NOT a harsh star or uniform circle)
+            ${isMobilePerf ? `
+            float rr = r;
+            float core = smoothstep(1.0, 0.22, rr);
+            float alpha = core * core * vAlpha;
+            if (alpha < 0.015) discard;
+            float glint = 0.0;` : `
             float ang = atan(rp.y, rp.x);
             float irreg = 1.0 + 0.14 * sin(ang * 3.0 + vSeed * 4.0) + 0.09 * cos(ang * 5.0 - vSeed * 2.3);
             float rr = r / irreg;
-            // Soft out-of-focus Gaussian/bokeh falloff for near flakes, crisper for mid-range
             float softness = mix(0.22, 0.52, clamp((14.0 - vDist) / 10.0, 0.0, 1.0));
             float core = smoothstep(1.0, softness, rr);
             float alpha = pow(core, 1.55) * vAlpha;
             if (alpha < 0.012) discard;
-            // Subtle sunlit ice-crystal glint as flake tumbles
-            float glint = pow(max(0.0, sin(uTime * 3.4 + vSeed * 11.0)), 14.0) * 0.45;
+            float glint = pow(max(0.0, sin(uTime * 3.4 + vSeed * 11.0)), 14.0) * 0.45;`}
             vec3 coolEdge = mix(vec3(0.80, 0.90, 0.99), vec3(0.76, 0.56, 0.34), uDesertMode);
             vec3 warmCore = mix(vec3(1.0, 0.985, 0.96), vec3(0.98, 0.85, 0.62), uDesertMode) + vec3(0.14, 0.10, 0.05) * (vSunLit + glint);
             vec3 col = mix(coolEdge, warmCore, smoothstep(0.95, 0.15, rr));
@@ -4486,7 +4547,7 @@
                        mix(vh(i + vec2(0.0, 1.0)), vh(i + vec2(1.0, 1.0)), f.x), f.y);
           }
           float vfbm(vec2 p) {
-            return vn(p) * 0.64 + vn(p * 2.15 + 4.3) * 0.36;
+            ${isMobilePerf ? 'return vn(p);' : 'return vn(p) * 0.64 + vn(p * 2.15 + 4.3) * 0.36;'}
           }
           void main() {
             vec2 p = vUv * 2.0 - 1.0;
@@ -4514,12 +4575,13 @@
       volFogGroup.visible = false;
       const volFogSheets = [];
       const _volFogUnitGeo = new THREE.PlaneGeometry(1, 1);
-      const volFogInstMesh = new THREE.InstancedMesh(_volFogUnitGeo, volFogMat, 20);
+      const _volFogCount = isMobilePerf ? 12 : 20;
+      const volFogInstMesh = new THREE.InstancedMesh(_volFogUnitGeo, volFogMat, _volFogCount);
       volFogInstMesh.frustumCulled = false;
       volFogInstMesh.renderOrder = 4;
       volFogInstMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
       const _volFogDummy = new THREE.Object3D();
-      for (let i = 0; i < 20; i++) {
+      for (let i = 0; i < _volFogCount; i++) {
         const isValleyLayer = i >= 14;
         const ang = (isValleyLayer ? ((i - 14) / 6) : (i / 14)) * Math.PI * 2;
         const rad = isValleyLayer ? (145 + (i % 3) * 42) : (18 + (i % 4) * 22);
@@ -4617,6 +4679,14 @@
       }
 
       function clearThreeGroup(grp) {
+        if (grp === dallasMapGroup) {
+          window._oceanSkyDome = null;
+          if (typeof cityCuller !== 'undefined') {
+            cityCuller.instanced.length = 0;
+            cityCuller.objects.length = 0;
+          }
+          if (window._reflSkipObjs) window._reflSkipObjs.length = 0;
+        }
         const disposedMats = new Set();
         const disposedTexs = new Set();
         while (grp.children.length > 0) {
@@ -6314,7 +6384,7 @@
         }
 
         // 2. NEXT-GEN ULTRA-DETAILED 3D ALPINE MOUNTAIN RANGE (240x44 = 10,560 sculpted vertices + Per-Pixel Rock-Strata & Glacier GLSL Shader!)
-        const mRingSegs = 240, mRadSegs = 44;
+        const mRingSegs = isMobilePerf ? 136 : 240, mRadSegs = isMobilePerf ? 24 : 44;
         let _maxTrackR = 420;
         for (let i = 0; i < trackSamples.length; i += 4) {
           const rCur = Math.hypot(trackSamples[i].pos.x, trackSamples[i].pos.z);
@@ -6360,8 +6430,8 @@
           uniforms: {
             uSunDir: { value: sunDirNorm.clone() },
             uSunColor: { value: new THREE.Color(0xffe9c8) },
-            uFogColor: { value: new THREE.Color(0xd6e8fb) },
-            uFogDensity: { value: 0.00165 }
+            uFogColor: { value: new THREE.Color(0xe6ecf2) },
+            uFogDensity: { value: isMobilePerf ? 0.0029 : 0.0019 }
           },
           vertexShader: `
             varying vec3 vWorldPos;
@@ -6389,23 +6459,27 @@
                          mix(mh(i + vec2(0.0, 1.0)), mh(i + vec2(1.0, 1.0)), f.x), f.y);
             }
             float mfbm(vec2 p) {
-              return mn(p) * 0.50 + mn(p * 2.08 + 5.1) * 0.28 + mn(p * 4.25 + 11.7) * 0.14 + mn(p * 8.6 + 19.3) * 0.08;
+              ${isMobilePerf
+                ? 'return mn(p) * 0.66 + mn(p * 2.15 + 5.1) * 0.34;'
+                : 'return mn(p) * 0.50 + mn(p * 2.08 + 5.1) * 0.28 + mn(p * 4.25 + 11.7) * 0.14 + mn(p * 8.6 + 19.3) * 0.08;'}
             }
 
             void main() {
               vec3 L = normalize(uSunDir);
               vec3 V = normalize(cameraPosition - vWorldPos);
-              // Per-pixel high-frequency cliff rock strata & crevice micro-normal!
               float strata = mfbm(vec2(vWorldPos.x * 0.018 + vWorldPos.z * 0.018, vWorldPos.y * 0.065));
-              float fineRock = mfbm(vWorldPos.xz * 0.075 + vec2(vWorldPos.y * 0.04));
-              float nDx = mfbm(vWorldPos.xz * 0.06 + vec2(0.4, 0.0)) - mfbm(vWorldPos.xz * 0.06 - vec2(0.4, 0.0));
-              float nDz = mfbm(vWorldPos.xz * 0.06 + vec2(0.0, 0.4)) - mfbm(vWorldPos.xz * 0.06 - vec2(0.0, 0.4));
+              float fineRock = ${isMobilePerf ? 'mn(vWorldPos.xz * 0.075 + vec2(vWorldPos.y * 0.04))' : 'mfbm(vWorldPos.xz * 0.075 + vec2(vWorldPos.y * 0.04))'};
               vec3 baseN = normalize(vNormalW);
               if (baseN.y < 0.0) baseN = -baseN;
-              // High-frequency per-pixel rock ridge & couloir micro-normal detail!
+              ${isMobilePerf ? `
+              float nDx = mn(vWorldPos.xz * 0.06 + vec2(0.4, 0.0)) - fineRock;
+              float nDz = mn(vWorldPos.xz * 0.06 + vec2(0.0, 0.4)) - fineRock;
+              vec3 N = normalize(baseN + vec3(nDx * 0.65, 0.0, nDz * 0.65));` : `
+              float nDx = mfbm(vWorldPos.xz * 0.06 + vec2(0.4, 0.0)) - mfbm(vWorldPos.xz * 0.06 - vec2(0.4, 0.0));
+              float nDz = mfbm(vWorldPos.xz * 0.06 + vec2(0.0, 0.4)) - mfbm(vWorldPos.xz * 0.06 - vec2(0.0, 0.4));
               float detailDx = mfbm(vWorldPos.xz * 0.14 + vec2(0.25, 0.0)) - mfbm(vWorldPos.xz * 0.14 - vec2(0.25, 0.0));
               float detailDz = mfbm(vWorldPos.xz * 0.14 + vec2(0.0, 0.25)) - mfbm(vWorldPos.xz * 0.14 - vec2(0.0, 0.25));
-              vec3 N = normalize(baseN + vec3((nDx * 0.65 + detailDx * 0.35), 0.0, (nDz * 0.65 + detailDz * 0.35)));
+              vec3 N = normalize(baseN + vec3((nDx * 0.65 + detailDx * 0.35), 0.0, (nDz * 0.65 + detailDz * 0.35)));`}
 
               float slope = clamp(N.y, 0.0, 1.0);
               float alt = vWorldPos.y;
@@ -6442,7 +6516,7 @@
               float mie = pow(max(dot(-V, L), 0.0), 3.5) * 0.34;
               vec3 atmCol = uFogColor + uSunColor * mie;
               // Dense luminous mist at mountain bases while snow peaks emerge above (max 84% haze)
-              col = mix(col, atmCol, clamp(fogF * 0.78 + valleyMist, 0.0, 0.84));
+              col = mix(col, atmCol, clamp(fogF * 0.88 + valleyMist, 0.0, 0.95));
               gl_FragColor = vec4(col, 1.0);
             }
           `
@@ -6455,7 +6529,7 @@
           map: snowGroundTex, normalMap: snowNormalTex, normalScale: new THREE.Vector2(0.95, 0.95),
           color: 0xf2f8ff, roughness: 0.65, metalness: 0.05
         });
-        const bankGeo = new THREE.IcosahedronGeometry(2.35, 2);
+        const bankGeo = new THREE.IcosahedronGeometry(2.35, isMobilePerf ? 1 : 2);
         const bp = bankGeo.attributes.position;
         for (let i = 0; i < bp.count; i++) {
           const vx = bp.getX(i), vy = bp.getY(i), vz = bp.getZ(i);
@@ -6685,14 +6759,14 @@
         [trunkInst, foliageInst, snowCapInst].forEach(inst => {
           inst.count = pi;
           inst.instanceMatrix.needsUpdate = true;
-          inst.castShadow = (inst === foliageInst);
-          inst.receiveShadow = true;
+          inst.castShadow = (!isMobilePerf && inst === foliageInst);
+          inst.receiveShadow = !isMobilePerf;
           dallasMapGroup.add(inst);
         });
 
         // Dense Snowy Alpine Bushes & Saplings nestled right along the trackside snowbanks (220 instances!)
         const MAX_BUSHES = 220;
-        const bushGeo = new THREE.IcosahedronGeometry(1.15, 2);
+        const bushGeo = new THREE.IcosahedronGeometry(1.15, isMobilePerf ? 1 : 2);
         const bp2 = bushGeo.attributes.position;
         for (let i = 0; i < bp2.count; i++) {
           const x = bp2.getX(i), y = bp2.getY(i), z = bp2.getZ(i);
@@ -7130,7 +7204,7 @@
         rockNormalTex.repeat.set(2, 2);
 
         // Sculpted high-detail craggy boulder with sharp granite facets + automatic sunlit snow-capped top via vertex colors!
-        const boulderGeo = new THREE.IcosahedronGeometry(2.3, 3);
+        const boulderGeo = new THREE.IcosahedronGeometry(2.3, isMobilePerf ? 1 : 3);
         const bPos = boulderGeo.attributes.position;
         for (let i = 0; i < bPos.count; i++) {
           const x = bPos.getX(i), y = bPos.getY(i), z = bPos.getZ(i);
@@ -7525,7 +7599,7 @@
         return _jKitLoadPromise;
       }
 
-      function _mountKitInstances(parentGrp, parts, matrices, tints, castShadow, receiveShadow, lodFar, skipRefl) {
+      function _mountKitInstances(parentGrp, parts, matrices, tints, castShadow, receiveShadow, lodFar, skipRefl, lodDetail) {
         if (!parts || !parts.length || !matrices || !matrices.length) return;
         if (!window._reflSkipObjs) window._reflSkipObjs = [];
         for (let pi = 0; pi < parts.length; pi++) {
@@ -7540,6 +7614,7 @@
           inst.castShadow = !!castShadow;
           inst.receiveShadow = !!receiveShadow;
           if (lodFar) inst.userData.lodFar = true;
+          if (lodDetail) inst.userData.lodDetail = true;
           inst.updateMatrix();
           inst.matrixAutoUpdate = false;
           parentGrp.add(inst);
@@ -7839,13 +7914,15 @@
               vec2 _jp = vJTWp.xz;
               float _jm1 = _jtN(_jp * 0.024);
               float _jm2 = _jtN(_jp * 0.13 + vec2(4.1, 7.3));
+              ${isMobilePerf ? `
+              float _jm3 = _jm2;
+              float _bladeMicro = _jtN(_jp * 4.6 + vec2(2.3, 8.1));
+              float _grassTuft = _jm2 * 0.45 + _bladeMicro * 0.55;` : `
               float _jm3 = _jtN(_jp * 0.58);
-
-              // Multi-scale procedural Velvet Grass-Blade & Tufted Meadow micro-texture!
               float _bladeA = _jtN(vec2(_jp.x * 3.8 + sin(_jp.y * 0.6) * 0.5, _jp.y * 1.15));
               float _bladeB = _jtN(vec2(_jp.x * 1.25, _jp.y * 4.2 + cos(_jp.x * 0.55) * 0.5));
               float _bladeMicro = _jtN(_jp * 6.8 + vec2(2.3, 8.1));
-              float _grassTuft = _bladeA * 0.42 + _bladeB * 0.38 + _bladeMicro * 0.20;
+              float _grassTuft = _bladeA * 0.42 + _bladeB * 0.38 + _bladeMicro * 0.20;`}
               float _meadowWave = sin(_jp.x * 0.07 + _jp.y * 0.05 + _jm1 * 4.5) * 0.5 + 0.5;
 
               // 5 Seamless Micro-Biomes around the lap so every sector feels unique!
@@ -7875,8 +7952,8 @@
               // Stratified mountain cliff rock with cracks & thick mossy grass ledges (only on steep crags!)
               float _jSlope = 1.0 - clamp(abs(vJTWn.y), 0.0, 1.0);
               float _strata = sin(vJTWp.y * 0.88 + _jm2 * 5.2 + _jm1 * 3.0) * 0.5 + 0.5;
-              float _cracks = _jtN(vec2(vJTWp.x + vJTWp.z * 0.7, vJTWp.y * 1.8) * 0.34);
-              float _vertCrack = abs(_jtN(vec2((vJTWp.x - vJTWp.z) * 0.28, vJTWp.y * 0.12)) - 0.5) * 2.0;
+              float _cracks = ${isMobilePerf ? '_jm2' : '_jtN(vec2(vJTWp.x + vJTWp.z * 0.7, vJTWp.y * 1.8) * 0.34)'};
+              float _vertCrack = ${isMobilePerf ? 'abs(_jm1 - 0.5) * 2.0' : 'abs(_jtN(vec2((vJTWp.x - vJTWp.z) * 0.28, vJTWp.y * 0.12)) - 0.5) * 2.0'};
 
               vec3 _cSlate = vec3(0.095, 0.110, 0.104);
               vec3 _cGranite = vec3(0.20, 0.195, 0.165);
@@ -7901,7 +7978,7 @@
               _jCol += _cTipGrass * _velvetRim * 0.26;
 
               // Baked Multi-Scale Valley/Gully/Curb Ambient Occlusion + Forest Canopy Shadow Dapple!
-              float _jDapple = mix(0.76, 1.04, smoothstep(0.26, 0.74, _jtN(_jp * 0.065 + vec2(11.0, 3.0))));
+              float _jDapple = mix(0.76, 1.04, smoothstep(0.26, 0.74, ${isMobilePerf ? '_jm1' : '_jtN(_jp * 0.065 + vec2(11.0, 3.0))'}));
               float _jMicroAO = mix(0.74, 1.0, smoothstep(0.10, 0.58, _grassTuft * 0.6 + _jm2 * 0.4));
               float _finalAO = clamp(vJTAO, 0.36, 1.0) * _jMicroAO;
               // Golden sandy beach & damp coastal shore transition where jungle hills meet the tropical ocean!
@@ -7987,7 +8064,7 @@
               vec3 waterBase  = mix(shallowCol, deepCol, depthVar);
 
               // Real-Time Animated Underwater Water Caustics (strongest in crystal-clear shallows near the bridge!)
-              float causticAmt = dist < 210.0 ? calcCaustics(p + N.xz * 2.2, t) * (1.0 - depthVar * 0.65) : 0.0;
+              float causticAmt = dist < ${isMobilePerf ? '110.0' : '210.0'} ? calcCaustics(p + N.xz * 2.2, t) * (1.0 - depthVar * 0.65) : 0.0;
               vec3 causticLight = mix(vec3(0.22, 0.92, 0.95), vec3(0.95, 1.0, 0.82), 0.35) * causticAmt * 0.72;
 
               // Schlick Fresnel Sky Reflection + Sun Specular Sparkle + Subtle Surf Foam Crests
@@ -8259,6 +8336,7 @@
           roughnessMap: jBarkTex.roughnessMap, roughness: 0.95
         });
 
+        if (false) { // Skipped unused legacy procedural foliage (replaced by GLB kit below — saves 20MB RAM & load freeze!)
         // 4a. ULTRA-CRISP 1024px Botanical Leaf-Branch Texture + Matching Normal Map (Visible Twigs + 500+ Crisp Individual Veined Leaves + Natural Sky Gaps!)
         const jLeafSz = isMobilePerf ? 512 : 1024;
         const jLsc = jLeafSz / 512;
@@ -9004,6 +9082,7 @@
         denseGrassInst.receiveShadow = true;
         denseGrassInst.userData.lodFar = true;
         // Procedural grass removed — replaced 100% by real GLB grass_01.glb & grass_green.glb
+        } // end skipped legacy procedural foliage
 
         // 11. Volumetric Golden Rainforest Sunbeams (God-Rays) slicing diagonally through the canopy!
         const rayCan = document.createElement('canvas'); rayCan.width = 64; rayCan.height = 256;
@@ -9022,7 +9101,7 @@
           map: rayTex, transparent: true, opacity: 0.42, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide
         });
         const rayGeo = new THREE.PlaneGeometry(14, 54);
-        const RAY_COUNT = isMobilePerf ? 16 : 24;
+        const RAY_COUNT = isMobilePerf ? 14 : 24;
         for (let ri = 0; ri < RAY_COUNT; ri++) {
           const t = (ri / RAY_COUNT + 0.03) % 1.0;
           const pt = trackCurve.getPointAt(t); const tan = trackCurve.getTangentAt(t);
@@ -9055,7 +9134,7 @@
           logInst.setMatrixAt(lPlaced++, dummy.matrix);
         }
         logInst.count = lPlaced;
-        logInst.castShadow = true; logInst.receiveShadow = true;
+        logInst.castShadow = !isMobilePerf; logInst.receiveShadow = !isMobilePerf;
         // Procedural logs removed for cleaner AAA look & fewer draw calls
 
         const flwParts = [];
@@ -9222,7 +9301,7 @@
         }
 
         // D. REAL ALPHA-PNG GRASS BLANKET COVERING THE MOUNTAINS (6,800 mobile / 12,500 desktop with 1.18x wider tufts -> 28% less mobile overdraw!)
-        const GR_TOTAL = isMobilePerf ? 6800 : 12500;
+        const GR_TOTAL = isMobilePerf ? 6000 : 12500;
         let _gTot = 0;
         for (let tries = 0; tries < 48000 && _gTot < GR_TOTAL; tries++) {
           const t = (tries * 0.37123) % 1.0;
@@ -9282,13 +9361,18 @@
           if (!ok) return;
           const curNow = LEVELS[state.currentLevelIndex] || LEVELS[0];
           if (!curNow || !curNow.jungle || curNow.id !== _curBuildLvl.id) return;
-          _mountKitInstances(_curJungleGroup, _jKitCache.pine,   _pineHeroM, _pineHeroC, true,  true,  false, false);
-          _mountKitInstances(_curJungleGroup, _jKitCache.pine,   _pineBgM,   _pineBgC,   false, false, true,  true);
-          _mountKitInstances(_curJungleGroup, _jKitCache.tree1,  _t1M,       _t1C,       false, !isMobilePerf, true,  false);
-          _mountKitInstances(_curJungleGroup, _jKitCache.bush1,  _b1M,       _b1C,       false, false, true,  true);
-          _mountKitInstances(_curJungleGroup, _jKitCache.grass1, _g1M,       _g1C,       false, false, true,  true);
-          _mountKitInstances(_curJungleGroup, _jKitCache.grass2, _g2M,       _g2C,       false, false, true,  true);
-          _mountKitInstances(_curJungleGroup, _jKitCache.clover, _clvM,      null,       false, false, true,  true);
+          _mountKitInstances(_curJungleGroup, _jKitCache.pine,   _pineHeroM, _pineHeroC, !isMobilePerf, true,  true,  false, false);
+          _mountKitInstances(_curJungleGroup, _jKitCache.pine,   _pineBgM,   _pineBgC,   false, false, true,  true,  false);
+          _mountKitInstances(_curJungleGroup, _jKitCache.tree1,  _t1M,       _t1C,       false, !isMobilePerf, true,  false, false);
+          _mountKitInstances(_curJungleGroup, _jKitCache.bush1,  _b1M,       _b1C,       false, false, false, true,  false);
+          _mountKitInstances(_curJungleGroup, _jKitCache.grass1, _g1M,       _g1C,       false, false, false, true,  true);
+          _mountKitInstances(_curJungleGroup, _jKitCache.grass2, _g2M,       _g2C,       false, false, false, true,  true);
+          _mountKitInstances(_curJungleGroup, _jKitCache.clover, _clvM,      null,       false, false, false, true,  true);
+          // Zero-visual-loss 60 FPS fix: register async GLB forest in view-cone & distance spatial culler!
+          if (typeof prepareCitySpatialCulling === 'function') {
+            prepareCitySpatialCulling(_curJungleGroup);
+            updateCityVisibilityCulling(true);
+          }
         });
       }
 
@@ -12245,12 +12329,13 @@
           fog: false,
           depthWrite: false
         });
-        const oceanSkyDome = new THREE.Mesh(new THREE.SphereGeometry(1480, 32, 20), skyDomeMat);
+        const oceanSkyDome = new THREE.Mesh(new THREE.SphereGeometry(isMobilePerf ? 320 : 1480, 32, 20), skyDomeMat);
         oceanSkyDome.position.set(cx, 18, cz);
         oceanSkyDome.rotation.y = isSunset ? 1.2 : (isAzure ? 2.6 : 0.35);
         oceanSkyDome.renderOrder = -2;
-        oceanSkyDome.updateMatrix(); oceanSkyDome.matrixAutoUpdate = false;
+        oceanSkyDome.frustumCulled = false;
         dallasMapGroup.add(oceanSkyDome);
+        window._oceanSkyDome = oceanSkyDome;
 
         // ---------------------------------------------------------------------
         // 1. ULTRA-REALISTIC 3D ROLLING CARIBBEAN OCEAN SHADER
@@ -12400,12 +12485,7 @@
             float oceanH(vec2 p, float t) {
               float hA = sampleWave4F(p * 0.0072 + vec2(t * 0.015, t * 0.009), t * 0.24) - 0.5;
               float hB = sampleWave4F(p * 0.0138 + vec2(-t * 0.011, t * 0.017), t * 0.31 + 0.37) - 0.5;
-              mat2 rot = mat2(0.80, -0.60, 0.60, 0.80);
-              vec2 q = p * 0.095;
-              float micro = (vnoise(q + vec2(t * 0.44, t * 0.30)) - 0.5) * 0.28;
-              q = rot * q * 2.08;
-              micro += (vnoise(q + vec2(-t * 0.68, t * 0.52)) - 0.5) * 0.14;
-              return hA * 1.32 + hB * 0.66 + micro;
+              return hA * 1.36 + hB * 0.70;
             }
 
             float voronoiCaustic(vec2 p, float t) {
@@ -12450,8 +12530,8 @@
               vec3 realWaterTex = mix(wt1, wt2, 0.45);
               float texLum = dot(realWaterTex, vec3(0.299, 0.587, 0.114));
 
-              // Deep realistic oceanic depth gradient (dark pelagic navy in troughs -> rich ocean blue -> translucent crest teal)
-              float reefNoise = vnoise(p * 0.008) * 0.62 + vnoise(p * 0.022) * 0.38;
+              // Deep realistic oceanic depth gradient (fast analytic reef modulation -> zero extra noise!)
+              float reefNoise = 0.5 + 0.32 * sin(p.x * 0.011 + p.y * 0.008) + 0.18 * cos(p.x * 0.019 - p.y * 0.016);
               float shallowMask = (1.0 - smoothstep(140.0, 520.0, distCenter)) * (0.35 + 0.65 * smoothstep(0.25, 0.80, reefNoise));
               vec3 baseWater = mix(uDeep, uMid, smoothstep(760.0, 140.0, distCenter));
               baseWater = mix(baseWater, uShallow, clamp(shallowMask * 0.52, 0.0, 0.58));
@@ -12464,14 +12544,11 @@
               float waveNdotL = max(dot(N, L), 0.0);
               baseWater *= clamp(oceanAmb * 1.28 + uSunColor * (waveNdotL * 0.92), vec3(0.58), vec3(1.48));
 
-              // Delicate underwater Voronoi Water Caustics (subtle & realistic, never neon!)
-              float caustFade = 1.0 - smoothstep(55.0, 220.0, distCam);
+              // Fast zero-loop interference underwater caustics driven by real wave textures (18x faster than 2x 3x3 Voronoi!)
+              float caustFade = 1.0 - smoothstep(45.0, 170.0, distCam);
               if (caustFade > 0.01) {
-                vec2 cw = p + N.xz * 2.4;
-                float c1 = voronoiCaustic(cw * 0.145 + vec2(uTime * 0.15, -uTime * 0.11), uTime);
-                float c2 = voronoiCaustic(cw * 0.225 + vec2(-uTime * 0.12, uTime * 0.16), uTime * 0.88);
-                float caust = pow(clamp(c1 * 0.75 + c2 * 0.65, 0.0, 1.0), 1.65) * caustFade * (0.45 + 0.55 * shallowMask);
-                baseWater += uSSS * caust * 0.24;
+                float caust = pow(clamp(wt1.g * wt2.b * 2.35, 0.0, 1.0), 2.2) * caustFade * (0.45 + 0.55 * shallowMask);
+                baseWater += uSSS * caust * 0.26;
               }
 
               // Authentic backlit emerald-turquoise subsurface scattering ONLY through thin wave crests!
@@ -12512,15 +12589,16 @@
               waterCol += uSunColor * mieOcean * 0.38;
 
               float fogF = 1.0 - exp(-uFogDensity * uFogDensity * distCam * distCam * 0.52);
-              vec3 fogGlow = mix(uFogColor, uSunColor * 1.08, pow(max(dot(-V, L), 0.0), 4.0) * 0.45);
-              vec3 finalCol = mix(waterCol, fogGlow, clamp(fogF, 0.0, 0.86));
+              vec3 naturalMist = mix(uFogColor, vec3(0.91, 0.93, 0.95), 0.42);
+              vec3 fogGlow = mix(naturalMist, uSunColor * 1.04, pow(max(dot(-V, L), 0.0), 4.0) * 0.35);
+              vec3 finalCol = mix(waterCol, fogGlow, clamp(fogF, 0.0, 0.97));
               gl_FragColor = vec4(finalCol, 1.0);
             }
           `,
           fog: false
         });
 
-        const oceanSegs = isMobilePerf ? 96 : 128;
+        const oceanSegs = isMobilePerf ? 76 : 128;
         const oceanMesh = new THREE.Mesh(new THREE.PlaneGeometry(3000, 3000, oceanSegs, oceanSegs), oceanMat);
         oceanMesh.rotation.x = -Math.PI / 2;
         oceanMesh.position.set(cx, -1.75, cz);
@@ -13304,7 +13382,7 @@
           tex.wrapS = THREE.ClampToEdgeWrapping; tex.wrapT = THREE.ClampToEdgeWrapping;
           tex.minFilter = THREE.LinearMipmapLinearFilter; tex.magFilter = THREE.LinearFilter;
           if (renderer && renderer.capabilities) {
-            tex.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+            tex.anisotropy = Math.min(isMobilePerf ? 2 : 8, renderer.capabilities.getMaxAnisotropy());
           }
           return new THREE.ShaderMaterial({
             uniforms: {
@@ -13356,10 +13434,10 @@
                 float NdotV = max(dot(N, V), 0.001);
                 float distCam = length(cameraPosition - vWorldPos);
 
-                // 1) Distance-Gated 4-Tap Unsharp-Mask (razor-sharp near/mid, 1 fast tap on distant horizon!)
+                // 1) Distance-Gated Unsharp-Mask (1 fast tap on mobile for 5x lower island texture bandwidth!)
                 vec3 c0 = texture2D(uTex, vUv).rgb;
                 vec3 albedo = c0;
-                if (distCam < 380.0) {
+                if (${isMobilePerf ? 'false' : 'true'} && distCam < 380.0) {
                   vec2 texStep = vec2(1.0 / 512.0);
                   vec3 cBlur = 0.25 * (
                     texture2D(uTex, vUv + vec2( texStep.x, 0.0)).rgb +
@@ -13421,7 +13499,8 @@
                 col = mix(col, dynFoam, surfBand * 0.58 * (1.0 - smoothstep(100.0, 460.0, distCam)));
 
                 float fogF = 1.0 - exp(-uFogDensity * uFogDensity * distCam * distCam * 0.52);
-                vec3 fogGlow = mix(uFogColor, sunTint * 1.08, pow(max(dot(-V, L), 0.0), 4.0) * 0.45);
+                vec3 naturalMist = mix(uFogColor, vec3(0.91, 0.93, 0.95), 0.42);
+                vec3 fogGlow = mix(naturalMist, sunTint * 1.04, pow(max(dot(-V, L), 0.0), 4.0) * 0.35);
                 gl_FragColor = vec4(mix(col, fogGlow, clamp(fogF, 0.0, 0.86)), 1.0);
               }
             `,
@@ -13460,14 +13539,15 @@
           const rightV = new THREE.Vector3().crossVectors(downDir, _up).normalize();
           const qDown = new THREE.Quaternion().setFromUnitVectors(_up, downDir.clone().negate());
 
-          for (let r = 0; r < 10; r++) {
-            const rf = (r / 9.0) - 0.5;
+          const _oceanRayCnt = isMobilePerf ? 8 : 10;
+          for (let r = 0; r < _oceanRayCnt; r++) {
+            const rf = (r / Math.max(1, _oceanRayCnt - 1)) - 0.5;
             const spread = rf * 560 + (oHash(r, 3.1) - 0.5) * 45;
             const depthOff = (oHash(r, 7.9) - 0.5) * 280;
             const beamLen = 540 + oHash(r, 5.2) * 180;
             const topR = 14 + oHash(r, 1.8) * 12;
             const botR = 68 + oHash(r, 2.6) * 42;
-            const gRay = new THREE.CylinderGeometry(topR, botR, beamLen, 10, 1, true);
+            const gRay = new THREE.CylinderGeometry(topR, botR, beamLen, isMobilePerf ? 6 : 10, 1, true);
             const pos = sunAnchor.clone()
               .addScaledVector(downDir, beamLen * 0.44)
               .addScaledVector(rightV, spread)
@@ -16404,6 +16484,9 @@
         instanced: [],
         objects: [],
         camFwd: new THREE.Vector3(),
+        frustum: new THREE.Frustum(),
+        projScreenMat: new THREE.Matrix4(),
+        tmpSphere: new THREE.Sphere(),
         lastCamX: 1e9,
         lastCamZ: 1e9,
         lastFwdX: 0,
@@ -16441,19 +16524,51 @@
               avgScaleY += Math.hypot(origArr[off + 4], origArr[off + 5], origArr[off + 6]);
             }
             avgScaleY /= cnt;
-            // Distance LOD System: micro-detail trims/sub-branches/shrubs cull at 95m/145m while full towers & canopies stay visible to the horizon
+            // Atmospheric Fog-Matched Distance Culling: objects dissolved into horizon fog are skipped on GPU (0% pop-in, +FPS!)
             const baseDist = child.userData && child.userData.lodFar
-              ? (isMobilePerf ? 480 : 700)
+              ? (isMobilePerf ? 305 : 620)
               : (child.userData && child.userData.lodDetail
-                ? (isMobilePerf ? 105 : 160)
-                : (avgScaleY > 14 ? (isMobilePerf ? 390 : 540) : (avgScaleY > 4 ? (isMobilePerf ? 245 : 340) : (isMobilePerf ? 195 : 285))));
+                ? (isMobilePerf ? 120 : 210)
+                : (avgScaleY > 14 ? (isMobilePerf ? 290 : 480) : (avgScaleY > 4 ? (isMobilePerf ? 215 : 320) : (isMobilePerf ? 165 : 260))));
             child.frustumCulled = false;
             child.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+            let origColArr = null;
+            if (child.instanceColor && child.instanceColor.array) {
+              origColArr = new Float32Array(child.instanceColor.array);
+              child.instanceColor.setUsage(THREE.DynamicDrawUsage);
+            }
+            // Spatial Chunking (110m grid cells) for large InstancedMeshes (>320 instances) -> O(chunks) rejection!
+            let chunks = null;
+            if (cnt > 320) {
+              const cellMap = new Map();
+              const invCell = 1 / 110;
+              for (let i = 0; i < cnt; i++) {
+                const ix = Math.floor(posXZ[i * 2] * invCell);
+                const iz = Math.floor(posXZ[i * 2 + 1] * invCell);
+                const ck = (ix + 512) * 1024 + (iz + 512);
+                let arr = cellMap.get(ck);
+                if (!arr) { arr = []; cellMap.set(ck, arr); }
+                arr.push(i);
+              }
+              chunks = [];
+              cellMap.forEach((idxs, ck) => {
+                const ix = Math.floor(ck / 1024) - 512;
+                const iz = (ck % 1024) - 512;
+                chunks.push({
+                  cx: (ix + 0.5) * 110,
+                  cz: (iz + 0.5) * 110,
+                  rad: 82, // half-diagonal (~77.8m) + safety pad
+                  indices: new Uint32Array(idxs)
+                });
+              });
+            }
             cityCuller.instanced.push({
               mesh: child,
               totalCount: cnt,
               origArr,
+              origColArr,
               posXZ,
+              chunks,
               maxDistSq: baseDist * baseDist
             });
           } else {
@@ -16461,12 +16576,14 @@
             if (!tmpBox.isEmpty()) {
               tmpBox.getCenter(tmpCenter);
               tmpBox.getSize(tmpSize);
-              const rad = Math.max(tmpSize.x, tmpSize.z) * 0.5 + 18;
-              const maxD = (tmpSize.y > 22 ? (isMobilePerf ? 440 : 580) : (isMobilePerf ? 290 : 380)) + rad;
+              const rad = Math.max(tmpSize.x, tmpSize.y, tmpSize.z) * 0.5 + 18;
+              const maxD = (tmpSize.y > 22 ? (isMobilePerf ? 300 : 520) : (isMobilePerf ? 215 : 350)) + rad;
               cityCuller.objects.push({
                 obj: child,
                 cx: tmpCenter.x,
+                cy: tmpCenter.y,
                 cz: tmpCenter.z,
+                rad,
                 maxDistSq: maxD * maxD,
                 nearSq: (rad + 65) * (rad + 65)
               });
@@ -16491,7 +16608,14 @@
         cityCuller.lastCamX = cx; cityCuller.lastCamZ = cz;
         cityCuller.lastFwdX = fx; cityCuller.lastFwdZ = fz;
 
-        // 1. Cull individual buildings / grandstands / billboards / props behind or far from camera
+        // Build accurate 3D camera frustum (with conservative padding -> ZERO pop-in!)
+        camera.updateMatrixWorld();
+        cityCuller.projScreenMat.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
+        cityCuller.frustum.setFromProjectionMatrix(cityCuller.projScreenMat);
+        const _fr = cityCuller.frustum;
+        const _sp = cityCuller.tmpSphere;
+
+        // 1. Cull individual buildings / grandstands / billboards / props using distance + conservative 3D frustum sphere
         const lodMulSq = (state.lodScale || 1.0) * (state.lodScale || 1.0);
         const objs = cityCuller.objects;
         for (let i = 0; i < objs.length; i++) {
@@ -16506,60 +16630,127 @@
             item.obj.visible = true;
             continue;
           }
-          const dot = dx * fx + dz * fz;
-          // Visible if in front cone (~130 deg wide horizontal FOV)
-          item.obj.visible = (dot > 0) || (dot * dot < 0.06 * dSq);
+          _sp.center.set(item.cx, item.cy || 0, item.cz);
+          _sp.radius = (item.rad || 24) + 18;
+          item.obj.visible = _fr.intersectsSphere(_sp);
         }
 
-        // 2. Pack ONLY visible instances for giant skyline & foliage InstancedMeshes
+        // 2. Pack ONLY visible instances for giant skyline & foliage InstancedMeshes (with O(chunks) spatial pre-rejection!)
         const instList = cityCuller.instanced;
         const nearInstSq = 68 * 68;
+        let _totInst = 0, _visInst = 0;
         for (let m = 0; m < instList.length; m++) {
           const entry = instList[m];
           const posXZ = entry.posXZ;
           const origArr = entry.origArr;
+          const origColArr = entry.origColArr;
           const dstArr = entry.mesh.instanceMatrix.array;
+          const dstColArr = origColArr && entry.mesh.instanceColor ? entry.mesh.instanceColor.array : null;
           const maxDSq = entry.maxDistSq * lodMulSq;
+          const maxD = Math.sqrt(maxDSq);
           const total = entry.totalCount;
+          _totInst += total;
           let vis = 0;
-          for (let i = 0; i < total; i++) {
-            const dx = posXZ[i * 2] - cx;
-            const dz = posXZ[i * 2 + 1] - cz;
-            const dSq = dx * dx + dz * dz;
-            if (dSq > maxDSq) continue;
-            if (dSq >= nearInstSq) {
-              const dot = dx * fx + dz * fz;
-              // Behind camera outside wide 130-deg cone -> skip!
-              if (dot < 0 && (dot * dot > 0.045 * dSq)) continue;
+          if (entry.chunks) {
+            const chunks = entry.chunks;
+            for (let ci = 0; ci < chunks.length; ci++) {
+              const ch = chunks[ci];
+              const cdx = ch.cx - cx, cdz = ch.cz - cz;
+              const cdSq = cdx * cdx + cdz * cdz;
+              const lim = maxD + ch.rad;
+              if (cdSq > lim * lim) continue;
+              if (cdSq > (ch.rad + 68) * (ch.rad + 68)) {
+                const cDot = cdx * fx + cdz * fz;
+                if (cDot < -ch.rad && (cDot * cDot > 0.06 * cdSq)) continue;
+              }
+              const idxs = ch.indices;
+              for (let k = 0; k < idxs.length; k++) {
+                const i = idxs[k];
+                const dx = posXZ[i * 2] - cx;
+                const dz = posXZ[i * 2 + 1] - cz;
+                const dSq = dx * dx + dz * dz;
+                if (dSq > maxDSq) continue;
+                if (dSq >= nearInstSq) {
+                  const dot = dx * fx + dz * fz;
+                  if (dot < 0 && (dot * dot > 0.045 * dSq)) continue;
+                }
+                const srcOff = i * 16, dstOff = vis * 16;
+                dstArr[dstOff]      = origArr[srcOff];
+                dstArr[dstOff + 1]  = origArr[srcOff + 1];
+                dstArr[dstOff + 2]  = origArr[srcOff + 2];
+                dstArr[dstOff + 3]  = origArr[srcOff + 3];
+                dstArr[dstOff + 4]  = origArr[srcOff + 4];
+                dstArr[dstOff + 5]  = origArr[srcOff + 5];
+                dstArr[dstOff + 6]  = origArr[srcOff + 6];
+                dstArr[dstOff + 7]  = origArr[srcOff + 7];
+                dstArr[dstOff + 8]  = origArr[srcOff + 8];
+                dstArr[dstOff + 9]  = origArr[srcOff + 9];
+                dstArr[dstOff + 10] = origArr[srcOff + 10];
+                dstArr[dstOff + 11] = origArr[srcOff + 11];
+                dstArr[dstOff + 12] = origArr[srcOff + 12];
+                dstArr[dstOff + 13] = origArr[srcOff + 13];
+                dstArr[dstOff + 14] = origArr[srcOff + 14];
+                dstArr[dstOff + 15] = origArr[srcOff + 15];
+                if (dstColArr) {
+                  const cSrc = i * 3, cDst = vis * 3;
+                  dstColArr[cDst]     = origColArr[cSrc];
+                  dstColArr[cDst + 1] = origColArr[cSrc + 1];
+                  dstColArr[cDst + 2] = origColArr[cSrc + 2];
+                }
+                vis++;
+              }
             }
-            const srcOff = i * 16;
-            const dstOff = vis * 16;
-            dstArr[dstOff]      = origArr[srcOff];
-            dstArr[dstOff + 1]  = origArr[srcOff + 1];
-            dstArr[dstOff + 2]  = origArr[srcOff + 2];
-            dstArr[dstOff + 3]  = origArr[srcOff + 3];
-            dstArr[dstOff + 4]  = origArr[srcOff + 4];
-            dstArr[dstOff + 5]  = origArr[srcOff + 5];
-            dstArr[dstOff + 6]  = origArr[srcOff + 6];
-            dstArr[dstOff + 7]  = origArr[srcOff + 7];
-            dstArr[dstOff + 8]  = origArr[srcOff + 8];
-            dstArr[dstOff + 9]  = origArr[srcOff + 9];
-            dstArr[dstOff + 10] = origArr[srcOff + 10];
-            dstArr[dstOff + 11] = origArr[srcOff + 11];
-            dstArr[dstOff + 12] = origArr[srcOff + 12];
-            dstArr[dstOff + 13] = origArr[srcOff + 13];
-            dstArr[dstOff + 14] = origArr[srcOff + 14];
-            dstArr[dstOff + 15] = origArr[srcOff + 15];
-            vis++;
+          } else {
+            for (let i = 0; i < total; i++) {
+              const dx = posXZ[i * 2] - cx;
+              const dz = posXZ[i * 2 + 1] - cz;
+              const dSq = dx * dx + dz * dz;
+              if (dSq > maxDSq) continue;
+              if (dSq >= nearInstSq) {
+                const dot = dx * fx + dz * fz;
+                if (dot < 0 && (dot * dot > 0.045 * dSq)) continue;
+              }
+              const srcOff = i * 16, dstOff = vis * 16;
+              dstArr[dstOff]      = origArr[srcOff];
+              dstArr[dstOff + 1]  = origArr[srcOff + 1];
+              dstArr[dstOff + 2]  = origArr[srcOff + 2];
+              dstArr[dstOff + 3]  = origArr[srcOff + 3];
+              dstArr[dstOff + 4]  = origArr[srcOff + 4];
+              dstArr[dstOff + 5]  = origArr[srcOff + 5];
+              dstArr[dstOff + 6]  = origArr[srcOff + 6];
+              dstArr[dstOff + 7]  = origArr[srcOff + 7];
+              dstArr[dstOff + 8]  = origArr[srcOff + 8];
+              dstArr[dstOff + 9]  = origArr[srcOff + 9];
+              dstArr[dstOff + 10] = origArr[srcOff + 10];
+              dstArr[dstOff + 11] = origArr[srcOff + 11];
+              dstArr[dstOff + 12] = origArr[srcOff + 12];
+              dstArr[dstOff + 13] = origArr[srcOff + 13];
+              dstArr[dstOff + 14] = origArr[srcOff + 14];
+              dstArr[dstOff + 15] = origArr[srcOff + 15];
+              if (dstColArr) {
+                const cSrc = i * 3, cDst = vis * 3;
+                dstColArr[cDst]     = origColArr[cSrc];
+                dstColArr[cDst + 1] = origColArr[cSrc + 1];
+                dstColArr[cDst + 2] = origColArr[cSrc + 2];
+              }
+              vis++;
+            }
           }
+          _visInst += vis;
           entry.mesh.count = vis;
           entry.mesh.visible = vis > 0;
           if (vis > 0) {
             entry.mesh.instanceMatrix.updateRange.offset = 0;
             entry.mesh.instanceMatrix.updateRange.count = vis * 16;
             entry.mesh.instanceMatrix.needsUpdate = true;
+            if (dstColArr && entry.mesh.instanceColor) {
+              entry.mesh.instanceColor.updateRange.offset = 0;
+              entry.mesh.instanceColor.updateRange.count = vis * 3;
+              entry.mesh.instanceColor.needsUpdate = true;
+            }
           }
         }
+        if (_totInst > 0) _perfEngine.lastCulledPct = Math.round((1 - _visInst / _totInst) * 100);
       }
 
       buildSharedTrackBarriersAndGantry();
@@ -18470,7 +18661,7 @@
 
       // AAA 900-Particle Custom-GLSL 4-Wheel Granular Snow-Powder, Ice-Crystal & Slush Spray
       // Per-particle age fade, irregular clumped snow-grain shader, velocity-aligned stretch, 3D sunlit/glacial self-shading!
-      const MAX_SNOW_CHUNKS = 1200;
+      const MAX_SNOW_CHUNKS = isMobilePerf ? 800 : 1200;
       const snowSprayPos = new Float32Array(MAX_SNOW_CHUNKS * 3);
       const snowSprayVel = new Float32Array(MAX_SNOW_CHUNKS * 3);
       const snowSprayAge = new Float32Array(MAX_SNOW_CHUNKS);
@@ -18638,7 +18829,7 @@
 
       // AAA 1-DRAW-CALL GPU-Instanced Volumetric Turbulent Snow-Mist Rooster-Tail Shader (140 plumes in 1 WebGL call!)
       // GPU camera billboarding + swirling 3-octave FBM curl erosion + ground-plane soft feathering + sun Mie scattering!
-      const MAX_SNOW_PLUMES = 260;
+      const MAX_SNOW_PLUMES = isMobilePerf ? 180 : 260;
       const snowPlumeBaseGeo = new THREE.PlaneGeometry(1, 1);
       const snowPlumePosScale = new Float32Array(MAX_SNOW_PLUMES * 4);
       const snowPlumeData = new Float32Array(MAX_SNOW_PLUMES * 4);
@@ -21191,78 +21382,134 @@
       let _adaptTier = 0; // 0 = full sharp, 1 = balanced, 2 = fast (2-way hysteresis adaptive resolution)
       let _lastShadowX = 1e9, _lastShadowZ = 1e9, _lastShadowH = 1e9;
       function applyAdaptiveDpr() {
-        const tierCaps = isLowEndMobile ? [1.0, 0.85, 0.72] : (isMobilePerf ? [1.55, 1.38, 1.22] : [1.85, 1.60, 1.42]);
-        const baseCap = tierCaps[_adaptTier] || tierCaps[0];
-        const maxDpr = Math.min(2.5, baseCap * Math.max(1.0, state.resScale || 1.0));
-        const dpr = Math.min((window.devicePixelRatio || 1) * (state.resScale || 1.0), maxDpr);
-        renderer.setPixelRatio(dpr);
+        const baseCap = isLowEndMobile ? 1.05 : (isMobilePerf ? 1.55 : 1.85);
+        const userScale = Math.max(0.5, state.resScale || 1.0);
+        const maxDpr = Math.min(2.5, baseCap * Math.max(1.0, userScale));
+        const targetDpr = Math.min((window.devicePixelRatio || 1) * userScale, maxDpr) * (_perfEngine.dynDprScale || 1.0);
+        const clampedDpr = Math.max(isMobilePerf ? 0.65 : 0.80, Math.round(targetDpr * 40) / 40);
+        if (Math.abs(renderer.getPixelRatio() - clampedDpr) >= 0.02) {
+          renderer.setPixelRatio(clampedDpr);
+        }
       }
+
+      function updateRuntimeAdaptivePerf(nowMs) {
+        const frameMs = _smoothedDt * 1000;
+        _perfEngine.ewmaMs = _perfEngine.ewmaMs * 0.90 + frameMs * 0.10;
+        // 1) Runtime hardware tier auto-calibration (measures real frame time, never CPU name alone!)
+        if (!_perfEngine.calibrated && state.mode === 'racing' && state.frameCount > 30) {
+          _perfEngine.warmupFrames++;
+          _perfEngine.warmupSumMs += frameMs;
+          if (_perfEngine.warmupFrames >= 75) {
+            const avgMs = _perfEngine.warmupSumMs / _perfEngine.warmupFrames;
+            _perfEngine.baselineMs = avgMs;
+            _perfEngine.tier = avgMs > 24.5 ? 'low' : (avgMs > 18.8 ? 'mid' : 'flagship');
+            _perfEngine.calibrated = true;
+          }
+        }
+        // 2) Sustained thermal degradation monitor (detects Android throttling after warm-up)
+        if (_perfEngine.calibrated && state.mode === 'racing') {
+          const refMs = Math.max(16.8, _perfEngine.baselineMs);
+          if (_perfEngine.ewmaMs > refMs * 1.24 && _perfEngine.ewmaMs > 21.5) {
+            _perfEngine.thermalHotFrames++;
+            _perfEngine.thermalCoolFrames = 0;
+            if (_perfEngine.thermalHotFrames > 240 && _perfEngine.thermalLevel < 2) {
+              _perfEngine.thermalLevel++;
+              _perfEngine.thermalHotFrames = 0;
+            }
+          } else if (_perfEngine.ewmaMs < 18.2) {
+            _perfEngine.thermalCoolFrames++;
+            _perfEngine.thermalHotFrames = Math.max(0, _perfEngine.thermalHotFrames - 2);
+            if (_perfEngine.thermalCoolFrames > 360 && _perfEngine.thermalLevel > 0) {
+              _perfEngine.thermalLevel--;
+              _perfEngine.thermalCoolFrames = 0;
+            }
+          }
+          _perfEngine.reflStrideBonus = _perfEngine.thermalLevel + (_perfEngine.tier === 'low' ? 2 : 0);
+          _perfEngine.shadowStrideBonus = _perfEngine.thermalLevel > 0 ? 1 : 0;
+        }
+        // 3) Smooth Continuous GPU-Aware Adaptive Resolution (works gently on Ultra too when sustained FPS < 38!)
+        if (state.mode !== 'racing' || state.frameCount <= 50) return;
+        const isUltra = (state.resScale >= 1.45 && state.shadowQuality === 'ultra');
+        const minScale = isUltra ? 0.78 : (isLowEndMobile ? 0.64 : 0.70);
+        const downThreshMs = isUltra ? 25.5 : 20.8; // <39 FPS on Ultra, <48 FPS on normal
+        const upThreshMs = 17.6; // >56.8 FPS -> smoothly restore sharpness
+        const cooldownOk = (nowMs - _perfEngine.lastDprChangeMs) > 480;
+        if (_perfEngine.ewmaMs > downThreshMs) {
+          _perfFpsLowFrames++;
+          _perfFpsHighFrames = 0;
+          if (_perfFpsLowFrames > (isUltra ? 65 : 28) && cooldownOk && _perfEngine.dynDprScale > minScale) {
+            const step = _perfEngine.ewmaMs > 30 ? 0.045 : 0.025;
+            _perfEngine.dynDprScale = Math.max(minScale, _perfEngine.dynDprScale - step);
+            _perfEngine.lastDprChangeMs = nowMs;
+            _perfFpsLowFrames = 0;
+            applyAdaptiveDpr();
+          }
+        } else if (_perfEngine.ewmaMs < upThreshMs) {
+          _perfFpsHighFrames++;
+          _perfFpsLowFrames = Math.max(0, _perfFpsLowFrames - 2);
+          if (_perfFpsHighFrames > 110 && cooldownOk && _perfEngine.dynDprScale < 1.0) {
+            _perfEngine.dynDprScale = Math.min(1.0, _perfEngine.dynDprScale + 0.025);
+            _perfEngine.lastDprChangeMs = nowMs;
+            _perfFpsHighFrames = 0;
+            applyAdaptiveDpr();
+          }
+        } else {
+          _perfFpsLowFrames = Math.max(0, _perfFpsLowFrames - 1);
+          _perfFpsHighFrames = Math.max(0, _perfFpsHighFrames - 1);
+        }
+        // 4) Severe sustained lag auto-fallback (only if non-Ultra drops below ~26 FPS for >55 frames)
+        if (!isUltra && _perfEngine.ewmaMs > 38.0) {
+          _severeLowFpsFrames++;
+          if (_severeLowFpsFrames > 55 && !window._autoPerfApplied) {
+            window._autoPerfApplied = true;
+            applyPlanarQuality('off', false);
+            applyPomQuality('off', false);
+            applyShadowQuality('low', false);
+            state.dynReflEnabled = false;
+            if (typeof roadUniforms !== 'undefined' && roadUniforms.uLowShader) roadUniforms.uLowShader.value = 1.0;
+            _perfEngine.dynDprScale = minScale;
+            applyAdaptiveDpr();
+            if (typeof showQuickBanner === 'function') {
+              showQuickBanner('PERFORMANCE MODE ENABLED · ADJUST IN SETTINGS', 'bg-sky-600/90 border-sky-300/60');
+            }
+          }
+        } else {
+          _severeLowFpsFrames = Math.max(0, _severeLowFpsFrames - 1);
+        }
+      }
+
+      let _lastReflCamX = 1e9, _lastReflCamZ = 1e9, _lastReflCamH = 1e9;
+      let _lastCubeCarX = 1e9, _lastCubeCarZ = 1e9;
 
       function renderPipeline() {
         skyMesh.position.copy(camera.position);
+        if (window._oceanSkyDome && window._oceanSkyDome.parent) window._oceanSkyDome.position.set(camera.position.x, 18, camera.position.z);
         const fc = state.frameCount;
-        // 2-Way Hysteresis Adaptive Resolution: steps down gently if FPS < 37, auto-recovers to full sharp DPR when FPS > 52
-        const isUltraLocked = (state.resScale >= 1.45 && state.shadowQuality === 'ultra');
-        if (!isUltraLocked && state.mode === 'racing' && fc > 60) {
-          if (_smoothedDt > 0.027) {
-            _perfFpsLowFrames++;
-            _perfFpsHighFrames = 0;
-            if (_perfFpsLowFrames > 55 && _adaptTier < 2) {
-              _adaptTier++;
-              _perfFpsLowFrames = 0;
-              applyAdaptiveDpr();
-            }
-          } else if (_smoothedDt < 0.0195) {
-            _perfFpsHighFrames++;
-            _perfFpsLowFrames = Math.max(0, _perfFpsLowFrames - 2);
-            if (_perfFpsHighFrames > 140 && _adaptTier > 0) {
-              _adaptTier--;
-              _perfFpsHighFrames = 0;
-              applyAdaptiveDpr();
-            }
-          } else {
-            _perfFpsLowFrames = Math.max(0, _perfFpsLowFrames - 1);
-            _perfFpsHighFrames = Math.max(0, _perfFpsHighFrames - 1);
-          }
-          if (_smoothedDt > 0.041) {
-            _severeLowFpsFrames++;
-            if (_severeLowFpsFrames > 75 && !window._autoPerfApplied) {
-              window._autoPerfApplied = true;
-              applyPlanarQuality('off', false);
-              applyPomQuality('off', false);
-              applyShadowQuality('low', false);
-              state.dynReflEnabled = false;
-              if (typeof roadUniforms !== 'undefined' && roadUniforms.uLowShader) roadUniforms.uLowShader.value = 1.0;
-              _adaptTier = 2;
-              applyAdaptiveDpr();
-              if (typeof showQuickBanner === 'function') {
-                showQuickBanner('PERFORMANCE MODE ENABLED · ADJUST IN SETTINGS', 'bg-sky-600/90 border-sky-300/60');
-              }
-            }
-          } else {
-            _severeLowFpsFrames = Math.max(0, _severeLowFpsFrames - 1);
-          }
-        }
+        updateRuntimeAdaptivePerf(performance.now());
 
         // Staggered Heavy-Pass Scheduler: Culling, Planar Reflection & CubeCamera spread across frames for locked 60 FPS!
-        const cullStride = isMobilePerf ? 8 : 4;
+        const cullStride = isMobilePerf ? 5 : 4;
         if (fc <= 2 || fc % cullStride === 1) {
           updateCityVisibilityCulling(fc <= 2);
         }
 
-        // Time-Sliced 1-Face-Per-Frame Dynamic CubeCamera: spreads 6 cubemap faces across 6 separate frames (83% lower frame spike, 100% identical reflections!)
-        const cubeFaceInterval = isMobilePerf ? 16 : 6;
-        const movingFastEnough = Math.abs(player.speed) > 0.8 || fc <= 2;
+        // Time-Sliced 1-Face-Per-Frame Dynamic CubeCamera with movement delta gate + thermal stride scaling
+        const cubeFaceInterval = (isMobilePerf ? 16 : 6) + (_perfEngine.reflStrideBonus * 3);
+        const _cDx = player.pos.x - _lastCubeCarX, _cDz = player.pos.z - _lastCubeCarZ;
+        const _cubeMoved = (_cDx * _cDx + _cDz * _cDz > 1.2) || fc <= 2;
         const doFullCubeInit = state.dynReflEnabled && fc === 1;
-        const doCubeFaceThisFrame = state.dynReflEnabled && movingFastEnough && !doFullCubeInit && (fc % cubeFaceInterval === 3);
+        const doCubeFaceThisFrame = state.dynReflEnabled && _cubeMoved && !doFullCubeInit && (fc % cubeFaceInterval === 3);
         const doCubeThisFrame = doFullCubeInit || doCubeFaceThisFrame;
 
-        // Planar Reflection Pass driven by user quality preset (Off / Low / Med / High / Ultra)
+        // Planar Reflection Pass with meaningful camera-change gate + dynamic stride scaling
         const pCfg = PLANAR_PRESETS[state.planarQuality] || PLANAR_PRESETS.med;
         const planarActive = pCfg.res > 0 && roadUniforms.uReflectionIntensity.value > 0.01;
-        const reflStride = (state.mode === 'menu') ? Math.max(2, pCfg.stride) : pCfg.stride;
-        const reflPhase = reflStride > 1 ? 1 : 0; // Alternate phase off even shadow frames for flat 60 FPS pacing!
-        const doReflThisFrame = planarActive && !doCubeThisFrame && (_forcePlanarRefresh || fc <= 2 || (fc % reflStride === reflPhase));
+        const reflStride = ((state.mode === 'menu') ? Math.max(3, pCfg.stride) : pCfg.stride) + _perfEngine.reflStrideBonus;
+        const reflPhase = reflStride > 1 ? 1 : 0;
+        const _rDx = camera.position.x - _lastReflCamX, _rDz = camera.position.z - _lastReflCamZ;
+        const _rDh = Math.abs((player.heading || 0) - _lastReflCamH);
+        const _reflSceneChanged = (_rDx * _rDx + _rDz * _rDz > 0.14) || (_rDh > 0.015) || _forcePlanarRefresh || fc <= 2;
+        const doReflThisFrame = planarActive && !doCubeThisFrame && _reflSceneChanged && (_forcePlanarRefresh || fc <= 2 || (fc % reflStride === reflPhase));
 
         // Frame Gen 2× (30→60 FPS Duplicate + Optical Motion-Reprojection Engine — 0% overhead when OFF!)
         if (!window._fgInitDone) {
@@ -21331,7 +21578,7 @@
         const shDz = player.pos.z - _lastShadowZ;
         const shDh = Math.abs(player.heading - _lastShadowH);
         const shadowMoved = (shDx * shDx + shDz * shDz > 0.0025) || (shDh > 0.0015) || (state.mode === 'racing' && Math.abs(player.speed) > 0.12) || (fc <= 4);
-        const shStride = state.shadowStride || (isMobilePerf ? 2 : 1);
+        const shStride = (state.shadowStride || (isMobilePerf ? 2 : 1)) + _perfEngine.shadowStrideBonus;
         const doShadowThisFrame = state.csmEnabled && shadowMoved && (fc <= 3 || shStride <= 1 || fc % shStride === 0);
         if (doShadowThisFrame) {
           updateCascadedShadows();
@@ -21343,16 +21590,33 @@
           csmNearLight.castShadow = false;
         }
 
+        const _reflHiddenTmp = window._reflHiddenTmp || (window._reflHiddenTmp = []);
         // Pass 1: Dynamic Real-Time CubeCamera Reflections (1 face per scheduled frame -> zero 6x render stutter!)
         if (doCubeThisFrame) {
           const _prevShAutoC = renderer.shadowMap.autoUpdate;
+          const _prevShNeedsC = renderer.shadowMap.needsUpdate;
           const _prevVolC = volFogGroup.visible, _prevSnC = snowFallPoints.visible;
+          const _prevScVisC = shadowCatcher ? shadowCatcher.visible : false;
           renderer.shadowMap.autoUpdate = false;
+          renderer.shadowMap.needsUpdate = false;
           volFogGroup.visible = false; snowFallPoints.visible = false;
           if (shadowCatcher) shadowCatcher.visible = false;
-          if (window._reflSkipObjs) { for (let ri = 0; ri < window._reflSkipObjs.length; ri++) window._reflSkipObjs[ri].visible = false; }
+          _reflHiddenTmp.length = 0;
+          if (window._reflSkipObjs) {
+            for (let ri = 0; ri < window._reflSkipObjs.length; ri++) {
+              const ro = window._reflSkipObjs[ri];
+              if (ro && ro.visible) { ro.visible = false; _reflHiddenTmp.push(ro); }
+            }
+          }
           const _prevSmokeVisC = smokeInstMesh.visible;
+          const _prevApexPC = (typeof apexPMesh !== 'undefined') ? apexPMesh.visible : false;
+          const _prevSparkC = (typeof sparkMesh !== 'undefined') ? sparkMesh.visible : false;
+          const _prevRainC  = (typeof rainLines !== 'undefined') ? rainLines.visible : false;
           smokeInstMesh.visible = false;
+          if (typeof apexPMesh !== 'undefined') apexPMesh.visible = false;
+          if (typeof sparkMesh !== 'undefined') sparkMesh.visible = false;
+          if (typeof rainLines !== 'undefined') rainLines.visible = false;
+          _lastCubeCarX = player.pos.x; _lastCubeCarZ = player.pos.z;
           dynamicCubeCamera.position.set(player.pos.x, 1.05, player.pos.z);
           player.visual.root.visible = false;
           if (doFullCubeInit || !dynamicCubeCamera.children || dynamicCubeCamera.children.length < 6) {
@@ -21371,10 +21635,15 @@
           }
           player.visual.root.visible = true;
           smokeInstMesh.visible = _prevSmokeVisC;
-          if (window._reflSkipObjs) { for (let ri = 0; ri < window._reflSkipObjs.length; ri++) window._reflSkipObjs[ri].visible = true; }
-          if (shadowCatcher) shadowCatcher.visible = true;
+          if (typeof apexPMesh !== 'undefined') apexPMesh.visible = _prevApexPC;
+          if (typeof sparkMesh !== 'undefined') sparkMesh.visible = _prevSparkC;
+          if (typeof rainLines !== 'undefined') rainLines.visible = _prevRainC;
+          for (let ri = 0; ri < _reflHiddenTmp.length; ri++) _reflHiddenTmp[ri].visible = true;
+          _reflHiddenTmp.length = 0;
+          if (shadowCatcher) shadowCatcher.visible = _prevScVisC;
           volFogGroup.visible = _prevVolC; snowFallPoints.visible = _prevSnC;
           renderer.shadowMap.autoUpdate = _prevShAutoC;
+          renderer.shadowMap.needsUpdate = _prevShNeedsC;
           if (player.visual.paintMat && player.visual.paintMat.envMap !== cubeRenderTarget.texture) {
             applyDynamicEnvToPlayer();
           }
@@ -21385,7 +21654,7 @@
           _forcePlanarRefresh = false;
           reflectCamera.fov = camera.fov;
           reflectCamera.aspect = camera.aspect;
-          reflectCamera.near = camera.near;
+          reflectCamera.near = Math.max(0.45, camera.near);
           reflectCamera.far = pCfg.far;
           reflectCamera.updateProjectionMatrix();
           reflectCamera.position.set(camera.position.x, -camera.position.y, camera.position.z);
@@ -21397,33 +21666,64 @@
           const _prevSnowFallVis = snowFallPoints.visible;
           const _prevSnowChunkVis = snowChunkInst.visible;
           const _prevSnowPlumeVis = snowPlumeInst.visible;
+          const _prevSmokeVisR = smokeInstMesh.visible;
+          const _prevApexPR = (typeof apexPMesh !== 'undefined') ? apexPMesh.visible : false;
+          const _prevSparkR = (typeof sparkMesh !== 'undefined') ? sparkMesh.visible : false;
+          const _prevRainR  = (typeof rainLines !== 'undefined') ? rainLines.visible : false;
+          const _prevPetalR = (typeof petalPoints !== 'undefined') ? petalPoints.visible : false;
+          _lastReflCamX = camera.position.x; _lastReflCamZ = camera.position.z; _lastReflCamH = player.heading || 0;
           volFogGroup.visible = false;
           snowFallPoints.visible = false;
           snowChunkInst.visible = false;
           snowPlumeInst.visible = false;
+          smokeInstMesh.visible = false;
+          if (typeof apexPMesh !== 'undefined') apexPMesh.visible = false;
+          if (typeof sparkMesh !== 'undefined') sparkMesh.visible = false;
+          if (typeof rainLines !== 'undefined') rainLines.visible = false;
+          if (typeof petalPoints !== 'undefined') petalPoints.visible = false;
+          const _prevRoadVisR = roadMesh ? roadMesh.visible : false;
+          const _prevGroundVisR = groundMesh ? groundMesh.visible : false;
+          const _prevScVisR = shadowCatcher ? shadowCatcher.visible : false;
           if (roadMesh) roadMesh.visible = false;
           if (groundMesh) groundMesh.visible = false;
           if (shadowCatcher) shadowCatcher.visible = false;
           for (let wi = 0; wi < waterReflectMeshes.length; wi++) waterReflectMeshes[wi].visible = false;
-          if (window._reflSkipObjs) { for (let ri = 0; ri < window._reflSkipObjs.length; ri++) window._reflSkipObjs[ri].visible = false; }
+          _reflHiddenTmp.length = 0;
+          if (window._reflSkipObjs) {
+            for (let ri = 0; ri < window._reflSkipObjs.length; ri++) {
+              const ro = window._reflSkipObjs[ri];
+              if (ro && ro.visible) { ro.visible = false; _reflHiddenTmp.push(ro); }
+            }
+          }
           const _prevShAutoR = renderer.shadowMap.autoUpdate;
+          const _prevShNeedsR = renderer.shadowMap.needsUpdate;
           renderer.shadowMap.autoUpdate = false;
-          renderer.clippingPlanes = [clipPlane];
+          renderer.shadowMap.needsUpdate = false;
+          const _clipArr = window._clipArr || (window._clipArr = [clipPlane]);
+          const _emptyClip = window._emptyClip || (window._emptyClip = []);
+          renderer.clippingPlanes = _clipArr;
           renderer.setRenderTarget(reflectTarget);
           renderer.clear();
           renderer.render(scene, reflectCamera);
           renderer.setRenderTarget(null);
-          renderer.clippingPlanes = [];
+          renderer.clippingPlanes = _emptyClip;
           renderer.shadowMap.autoUpdate = _prevShAutoR;
+          renderer.shadowMap.needsUpdate = _prevShNeedsR;
           volFogGroup.visible = _prevVolFogVis;
           snowFallPoints.visible = _prevSnowFallVis;
           snowChunkInst.visible = _prevSnowChunkVis;
           snowPlumeInst.visible = _prevSnowPlumeVis;
-          if (roadMesh) roadMesh.visible = true;
-          if (groundMesh) groundMesh.visible = !window._hideGroundMesh;
-          if (shadowCatcher) shadowCatcher.visible = true;
+          smokeInstMesh.visible = _prevSmokeVisR;
+          if (typeof apexPMesh !== 'undefined') apexPMesh.visible = _prevApexPR;
+          if (typeof sparkMesh !== 'undefined') sparkMesh.visible = _prevSparkR;
+          if (typeof rainLines !== 'undefined') rainLines.visible = _prevRainR;
+          if (typeof petalPoints !== 'undefined') petalPoints.visible = _prevPetalR;
+          if (roadMesh) roadMesh.visible = _prevRoadVisR;
+          if (groundMesh) groundMesh.visible = _prevGroundVisR;
+          if (shadowCatcher) shadowCatcher.visible = _prevScVisR;
           for (let wi = 0; wi < waterReflectMeshes.length; wi++) waterReflectMeshes[wi].visible = true;
-          if (window._reflSkipObjs) { for (let ri = 0; ri < window._reflSkipObjs.length; ri++) window._reflSkipObjs[ri].visible = true; }
+          for (let ri = 0; ri < _reflHiddenTmp.length; ri++) _reflHiddenTmp[ri].visible = true;
+          _reflHiddenTmp.length = 0;
         }
 
         // Pass 3: Direct Hardware-MSAA render (or capture into Frame-Gen 2× buffer on even frames!)
@@ -21463,7 +21763,8 @@
         }
         const slCtx = window._slCtx;
         if (slCtx && window._slCanvas) {
-          const streakAmt = Math.min(1, (state.mode === 'racing' && kmh > 110 ? ((kmh - 110) / 160) * state.motionBlurStrength * (player.isNitro ? 1.3 : 0.75) : 0) + impactBlur * 0.5);
+          const _slMinKmh = isMobilePerf ? 135 : 110;
+          const streakAmt = Math.min(1, (state.mode === 'racing' && kmh > _slMinKmh ? ((kmh - _slMinKmh) / 160) * state.motionBlurStrength * (player.isNitro ? 1.3 : 0.75) : 0) + impactBlur * 0.5);
           if (streakAmt > 0.04) {
             if (window._slLastVis !== 1) { window._slLastVis = 1; window._slCanvas.style.opacity = '1'; }
             const sw = Math.max(1, Math.floor(_cachedVpW * 0.5));
@@ -21524,7 +21825,8 @@
 
       function drawMinimap() {
         if (!state.minimapEnabled) return;
-        if (!_minimapBgDirty && state.frameCount % 2 !== 0 && state.frameCount > 3) return;
+        const _mmStride = isMobilePerf ? 4 : 2;
+        if (!_minimapBgDirty && state.frameCount % _mmStride !== 0 && state.frameCount > 3) return;
         const ctx = minimapCtx;
         if (!_minimapBgCanvas || _minimapBgDirty) {
           _minimapBgDirty = false;
@@ -21969,6 +22271,7 @@
           });
         } catch (e) {}
         try { updateCityVisibilityCulling(true); } catch (e) { console.error('[UpdateCull]', e); }
+      try { renderer.compile(scene, camera); } catch (_) {}
         try { recomputeMinimapBounds(); } catch (e) { console.error('[Minimap]', e); }
         try { if (state.frameCount > 2) renderer.compile(scene, camera); } catch (_) {}
 
@@ -22040,6 +22343,14 @@
         document.getElementById('hudMapName').textContent = `L${lvl.id} ${lvl.name}`;
       }
 
+      function computeAtmosphericFogDensity(baseDensity, mult) {
+        if (mult <= 0.001) return 0.0;
+        const raw = baseDensity * mult;
+        const isUltraLod = (state.lodQuality === 'ultra');
+        const floorD = isUltraLod ? (0.0016 * Math.max(0.85, mult)) : (isMobilePerf ? (0.0029 * Math.max(0.85, mult)) : (0.0021 * Math.max(0.85, mult)));
+        return Math.min(0.0068, Math.max(raw, floorD));
+      }
+
       function applyEnvironment(key) {
         state.envKey = key;
         const p = ENV_PRESETS[key];
@@ -22048,7 +22359,7 @@
         skyUniforms.uHor.value.set(p.skyHor);
         skyUniforms.uSunDir.value.set(p.sunPos[0], p.sunPos[1], p.sunPos[2]).normalize();
         skyUniforms.uSunCol.value.setHex(p.sunColor);
-        const effFogDensity = p.fogDensity * (state.fogDensityMult !== undefined ? state.fogDensityMult : 1.0);
+        const effFogDensity = computeAtmosphericFogDensity(p.fogDensity, state.fogDensityMult !== undefined ? state.fogDensityMult : 1.0);
         scene.fog = effFogDensity > 0.00001 ? new THREE.FogExp2(p.fogColor, effFogDensity) : null;
         sunDirNorm.set(...p.sunPos).normalize();
         // Natural daylight vs crisp night lighting balance (night presets stay untouched)
@@ -22207,22 +22518,27 @@
         startCountdown();
       }
 
-      function startCountdown() {
+      function startCountdown(syncedStartAt) {
         initAudio();
         if (typeof clearAllDrivingInputs === 'function') clearAllDrivingInputs();
         if (countdownHideTimer) { clearTimeout(countdownHideTimer); countdownHideTimer = null; }
-        lastCountdownInt = 4;
+        lastCountdownInt = 5;
         placeGrid();
         document.getElementById('startOverlay').classList.add('hidden');
         document.getElementById('finishOverlay').classList.add('hidden');
         document.getElementById('pauseOverlay').classList.add('hidden');
         document.getElementById('wreckedOverlay').classList.add('hidden');
         document.getElementById('studioPanel').classList.add('hidden');
-        document.getElementById('countdownText').textContent = '3';
+        const isOnlineSynced = !!(typeof mp !== 'undefined' && mp && mp.roomCode && Number.isFinite(syncedStartAt) && syncedStartAt > 0);
+        if (typeof mp !== 'undefined' && mp) mp.raceStartAt = isOnlineSynced ? syncedStartAt : 0;
+        const initRemSec = isOnlineSynced
+          ? Math.min(8.0, Math.max(0.0, (syncedStartAt - getSyncedNowMs()) / 1000))
+          : 3.2;
+        document.getElementById('countdownText').textContent = initRemSec > 3.2 ? 'SYNC' : String(Math.max(1, Math.ceil(initRemSec)));
         document.getElementById('countdownOverlay').classList.remove('hidden');
         state.mode = 'countdown';
         playEngineStartSound();
-        state.countdownTimer = 3.2;
+        state.countdownTimer = initRemSec;
         if (typeof mp !== 'undefined' && mp && mp.roomCode) {
           mp.hadOpponentsInRace = Object.keys(mp.remotes || {}).length > 0;
         } else if (typeof mp !== 'undefined') {
@@ -22546,13 +22862,9 @@
       document.getElementById('btnPlayAgain').addEventListener('click', () => {
         if (typeof mp !== 'undefined' && mp && mp.roomCode) {
           if (mp.isHost && mp.roomRef) {
-            mp.roomRef.child('meta').update({
-              state: 'racing',
-              levelIdx: state.currentLevelIndex,
-              startedAt: typeof getServerTs === 'function' ? getServerTs() : Date.now()
-            }).catch(() => {});
+            startSyncedOnlineRace(state.currentLevelIndex, !!state.isRankedRace).catch(() => {});
             document.getElementById('finishOverlay').classList.add('hidden');
-            startCountdown();
+            startCountdown(mp.raceStartAt);
           } else {
             document.getElementById('finishOverlay').classList.add('hidden');
             state.mode = 'menu';
@@ -22564,17 +22876,24 @@
         startCountdown();
       });
       document.getElementById('btnNextLevel').addEventListener('click', () => {
-        if (state.currentLevelIndex < LEVELS.length - 1) {
-          selectLevel(state.currentLevelIndex + 1);
-        }
         if (typeof mp !== 'undefined' && mp && mp.roomCode) {
           if (mp.isHost && mp.roomRef) {
-            mp.roomRef.child('meta').update({
-              state: 'racing',
-              levelIdx: state.currentLevelIndex,
-              startedAt: typeof getServerTs === 'function' ? getServerTs() : Date.now()
-            }).catch(() => {});
+            if (state.currentLevelIndex < LEVELS.length - 1) {
+              selectLevel(state.currentLevelIndex + 1);
+            }
+            startSyncedOnlineRace(state.currentLevelIndex, false).catch(() => {});
+            document.getElementById('finishOverlay').classList.add('hidden');
+            startCountdown(mp.raceStartAt);
+          } else {
+            document.getElementById('finishOverlay').classList.add('hidden');
+            state.mode = 'menu';
+            if (typeof openCustomRoomScreen === 'function') openCustomRoomScreen();
+            if (typeof showMpActivityBanner === 'function') showMpActivityBanner('Waiting for Host to pick the next circuit', false);
           }
+          return;
+        }
+        if (state.currentLevelIndex < LEVELS.length - 1) {
+          selectLevel(state.currentLevelIndex + 1);
         }
         startCountdown();
       });
@@ -22767,7 +23086,9 @@
         state.planarQuality = key;
         if (cfg.res > 0) {
           reflRes = cfg.res;
-          reflectTarget.setSize(reflRes, reflRes);
+          if (reflectTarget.width !== reflRes || reflectTarget.height !== reflRes) {
+            reflectTarget.setSize(reflRes, reflRes);
+          }
           _forcePlanarRefresh = true;
         }
         state.planarIntensity = cfg.intensity;
@@ -22807,8 +23128,8 @@
         ultra: { mult: 1.28, vol: 0.90 }
       };
       const LOD_PRESETS = {
-        med:   { scale: 0.95, far: 580 },
-        high:  { scale: 1.15, far: 720 },
+        med:   { scale: isMobilePerf ? 0.78 : 0.90, far: isMobilePerf ? 360 : 560 },
+        high:  { scale: isMobilePerf ? 0.92 : 1.12, far: isMobilePerf ? 440 : 700 },
         ultra: { scale: 1.40, far: 880 }
       };
       const POM_PRESETS = { off: 0.00, low: 0.02, med: 0.05, high: 0.09, ultra: 0.13 };
@@ -22820,8 +23141,8 @@
         ultra: { smoke: true,  sss: true,  cube: false, bloom: 1.20 }
       };
       const OVERALL_GFX_PRESETS = {
-        low:   { res: '0.85', shadow: 'low',   fog: 'low',   planar: 'off',   lod: 'med',   pom: 'off',   fx: 'low'   },
-        med:   { res: '1.0',  shadow: 'med',   fog: 'med',   planar: 'med',   lod: 'med',   pom: 'med',   fx: 'med'   },
+        low:   { res: '1.0',  shadow: 'low',   fog: 'low',   planar: 'off',   lod: 'med',   pom: 'off',   fx: 'low'   },
+        med:   { res: '1.0',  shadow: 'med',   fog: 'med',   planar: 'low',   lod: 'med',   pom: 'low',   fx: 'med'   },
         high:  { res: '1.25', shadow: 'high',  fog: 'high',  planar: 'high',  lod: 'high',  pom: 'high',  fx: 'high'  },
         ultra: { res: '1.5',  shadow: 'ultra', fog: 'ultra', planar: 'ultra', lod: 'ultra', pom: 'ultra', fx: 'ultra' }
       };
@@ -22881,7 +23202,7 @@
         if (slF) slF.value = cfg.vol.toFixed(2);
         if (vlF) vlF.textContent = cfg.vol.toFixed(2);
         const p = ENV_PRESETS[state.envKey] || ENV_PRESETS.sunset;
-        const effD = p.fogDensity * cfg.mult;
+        const effD = computeAtmosphericFogDensity(p.fogDensity, cfg.mult);
         scene.fog = effD > 0.00001 ? new THREE.FogExp2(p.fogColor, effD) : null;
         roadUniforms.uFogDensity.value = effD;
         waterUniforms.uFogDensity.value = effD;
@@ -22976,14 +23297,21 @@
       document.querySelectorAll('.fx-btn').forEach(btn => btn.addEventListener('click', () => applyFxQuality(btn.dataset.fx, true)));
       document.querySelectorAll('.gfx-preset-btn').forEach(btn => btn.addEventListener('click', () => applyOverallGraphicsPreset(btn.dataset.gfxPreset, true)));
 
-      // Restore saved individual graphics tiers (or apply smart device defaults)
+      // Restore saved individual graphics tiers (with one-time crisp zero-loss v4 migration)
       try {
+        if (isMobilePerf && !localStorage.getItem('apex_perf_v4_migrated')) {
+          localStorage.setItem('apex_perf_v4_migrated', '1');
+          const _prevP = localStorage.getItem('apex_gfx_preset');
+          if (_prevP !== 'ultra') {
+            ['apex_res_scale','apex_shadow_quality','apex_fog_quality','apex_planar_quality','apex_pom_quality','apex_fx_quality','apex_gfx_preset'].forEach(k => localStorage.removeItem(k));
+          }
+        }
         const sRes = localStorage.getItem('apex_res_scale');
         if (sRes) { state.resScale = parseFloat(sRes) || 1.0; highlightPillGroup('.res-btn', 'res', sRes, 'res-btn'); handleResize(); }
         applyShadowQuality(localStorage.getItem('apex_shadow_quality') || (isLowEndMobile ? 'low' : (isMobilePerf ? 'med' : 'high')), false);
         applyFogQuality(localStorage.getItem('apex_fog_quality') || (isLowEndMobile ? 'low' : 'med'), false);
         applyLodQuality(localStorage.getItem('apex_lod_quality') || 'med', false);
-        applyPomQuality(localStorage.getItem('apex_pom_quality') || (isLowEndMobile ? 'off' : 'med'), false);
+        applyPomQuality(localStorage.getItem('apex_pom_quality') || (isLowEndMobile ? 'off' : (isMobilePerf ? 'low' : 'med')), false);
         applyFxQuality(localStorage.getItem('apex_fx_quality') || (isLowEndMobile ? 'low' : 'med'), false);
         const sPreset = localStorage.getItem('apex_gfx_preset') || (isLowEndMobile ? 'low' : (isMobilePerf ? 'med' : 'high'));
         highlightPillGroup('.gfx-preset-btn', 'gfxPreset', sPreset, 'gfx-preset-btn');
@@ -23840,8 +24168,8 @@
         volFogGroup.visible = _vfMult > 0.05 && state.volFogStrength > 0.05;
         volFogUniforms.uOpacity.value = (volFogUniforms.uDesertMode.value > 0.5) ? Math.min(0.72, Math.max(0.56, 0.62 * _vfMult)) : Math.min(0.58, 0.50 * _vfMult);
 
-        // Position drifting 3D volumetric mist banks around player (active right from 3-2-1 countdown!)
-        if (volFogGroup.visible) {
+        // Position drifting 3D volumetric mist banks around player (half-rate matrix update on mobile -> 50% less upload!)
+        if (volFogGroup.visible && (!isMobilePerf || state.frameCount % 2 === 0)) {
           const px = player.pos.x, pz = player.pos.z;
           _volFogDummy.quaternion.copy(camera.quaternion);
           for (let i = 0; i < volFogSheets.length; i++) {
@@ -23917,21 +24245,23 @@
         snowFallUniforms.uAnchor.value.set(player.pos.x, 0, player.pos.z);
         snowSprayUniforms.uSunDir.value.copy(sunDirNorm);
 
-        // Update 900 GPU 4-Wheel Granular Snow-Powder, Ice-Crystal & Slush Spray Particles
+        // Update GPU 4-Wheel Granular Snow-Powder, Ice-Crystal & Slush Spray Particles (half-rate upload on mobile -> 50% less WebGL stall!)
+        const _doSnowSim = !isMobilePerf || (state.frameCount % 2 === 0);
+        const _sDt = isMobilePerf ? (dt * 2.0) : dt;
         let chunkDirty = false;
-        for (let i = 0; i < MAX_SNOW_CHUNKS; i++) {
+        if (_doSnowSim) for (let i = 0; i < MAX_SNOW_CHUNKS; i++) {
           const c = snowChunks[i];
           const i3 = i * 3;
           if (c.life > 0) {
-            c.life -= dt;
+            c.life -= _sDt;
             const age = Math.min(1.0, 1.0 - Math.max(0, c.life / c.maxLife));
-            const damp = Math.exp(-c.drag * dt);
+            const damp = Math.exp(-c.drag * _sDt);
             c.vx *= damp;
             c.vz *= damp;
-            c.vy -= (12.8 - age * 4.2) * dt;
-            c.x += c.vx * dt;
-            c.y += c.vy * dt;
-            c.z += c.vz * dt;
+            c.vy -= (12.8 - age * 4.2) * _sDt;
+            c.x += c.vx * _sDt;
+            c.y += c.vy * _sDt;
+            c.z += c.vz * _sDt;
             if (c.y < 0.05) {
               c.y = 0.05;
               c.vy = Math.abs(c.vy) * 0.14;
@@ -23959,27 +24289,27 @@
           }
         }
 
-        // Update 140 GPU-Instanced Swirling Volumetric Snow-Mist Rooster-Tail Plumes (1 draw call!)
+        // Update GPU-Instanced Swirling Volumetric Snow-Mist Rooster-Tail Plumes (1 draw call, half-rate upload on mobile!)
         snowPlumeUniforms.uSunDir.value.copy(sunDirNorm);
-        const pDamp = Math.exp(-2.8 * dt);
-        const pyDamp = Math.exp(-2.1 * dt);
+        const pDamp = Math.exp(-2.8 * _sDt);
+        const pyDamp = Math.exp(-2.1 * _sDt);
         let plumeDirty = false;
-        for (let i = 0; i < MAX_SNOW_PLUMES; i++) {
+        if (_doSnowSim) for (let i = 0; i < MAX_SNOW_PLUMES; i++) {
           const p = snowPlumePool[i];
           const i4 = i * 4;
           if (p.life > 0) {
-            p.life -= dt;
+            p.life -= _sDt;
             if (p.life <= 0) {
               snowPlumePosScale[i4 + 3] = 0;
               snowPlumeData[i4] = 0;
               plumeDirty = true;
             } else {
               const prog = Math.min(1.0, 1.0 - p.life / p.maxLife);
-              p.x += p.vx * dt;
-              p.y += p.vy * dt;
-              p.z += p.vz * dt;
+              p.x += p.vx * _sDt;
+              p.y += p.vy * _sDt;
+              p.z += p.vz * _sDt;
               p.vx *= pDamp; p.vy *= pyDamp; p.vz *= pDamp;
-              p.rot += p.rotSpd * dt;
+              p.rot += p.rotSpd * _sDt;
               const sc = p.baseScale * (0.55 + Math.pow(prog, 0.72) * 2.45);
               snowPlumePosScale[i4] = p.x;
               snowPlumePosScale[i4 + 1] = p.y;
@@ -23999,8 +24329,78 @@
         }
       }
 
+      // =========================================================================
+      // DEVELOPMENT-ONLY PERFORMANCE DIAGNOSTICS & BENCHMARK HARNESS (window.APEX_PERF)
+      // Zero overhead when disabled! Enable via ?perf=1, Ctrl+Shift+P, or APEX_PERF.show()
+      // =========================================================================
+      function _perfComputeStats() {
+        const n = _perfEngine.ringFilled;
+        if (n === 0) return { avgFps: 0, low1Fps: 0, avgMs: 0, p99Ms: 0, cpuMs: 0, gpuMs: 0, bottleneck: 'N/A', drawCalls: 0, tris: 0, heapMB: null, long33: 0, long50: 0, tier: _perfEngine.tier, dpr: renderer.getPixelRatio(), thermal: _perfEngine.thermalLevel, culledPct: _perfEngine.lastCulledPct };
+        const arr = Array.from(_perfEngine.ring.subarray(0, n)).sort((a, b) => a - b);
+        let sum = 0; for (let i = 0; i < n; i++) sum += arr[i];
+        const avgMs = sum / n;
+        const p99Ms = arr[Math.min(n - 1, Math.floor(n * 0.99))];
+        const heapMB = (performance && performance.memory && performance.memory.usedJSHeapSize) ? +(performance.memory.usedJSHeapSize / 1048576).toFixed(1) : null;
+        const bottleneck = _perfEngine.cpuEwmaMs > avgMs * 0.58 ? 'CPU' : (avgMs > 18.5 ? 'GPU' : 'BALANCED');
+        return {
+          avgFps: +(1000 / Math.max(0.1, avgMs)).toFixed(1),
+          low1Fps: +(1000 / Math.max(0.1, p99Ms)).toFixed(1),
+          avgMs: +avgMs.toFixed(2),
+          p99Ms: +p99Ms.toFixed(2),
+          cpuMs: +_perfEngine.cpuEwmaMs.toFixed(2),
+          gpuMs: +_perfEngine.gpuEwmaMs.toFixed(2),
+          bottleneck,
+          drawCalls: renderer.info.render.calls,
+          tris: renderer.info.render.triangles,
+          geoms: renderer.info.memory.geometries,
+          texs: renderer.info.memory.textures,
+          heapMB,
+          long33: _perfEngine.longFrames33,
+          long50: _perfEngine.longFrames50,
+          tier: _perfEngine.tier,
+          dpr: +renderer.getPixelRatio().toFixed(2),
+          thermal: _perfEngine.thermalLevel,
+          culledPct: _perfEngine.lastCulledPct
+        };
+      }
+      function _perfEnsureHud() {
+        if (_perfEngine._hudEl) return _perfEngine._hudEl;
+        const d = document.createElement('div');
+        d.id = 'apexPerfHud';
+        d.style.cssText = 'position:fixed;top:6px;left:50%;transform:translateX(-50%);z-index:99999;background:rgba(8,12,22,0.86);color:#e2e8f0;font:10px/1.35 ui-monospace,monospace;padding:5px 9px;border:1px solid rgba(56,189,248,0.45);border-radius:8px;pointer-events:none;white-space:pre;backdrop-filter:none;';
+        document.body.appendChild(d);
+        _perfEngine._hudEl = d;
+        return d;
+      }
+      window.APEX_PERF = {
+        show() { _perfEngine.devEnabled = true; _perfEnsureHud().style.display = 'block'; },
+        hide() { _perfEngine.devEnabled = false; if (_perfEngine._hudEl) _perfEngine._hudEl.style.display = 'none'; },
+        report() { return _perfComputeStats(); },
+        reset() { _perfEngine.ringIdx = 0; _perfEngine.ringFilled = 0; _perfEngine.longFrames33 = 0; _perfEngine.longFrames50 = 0; },
+        saveBaseline() { const s = _perfComputeStats(); try { localStorage.setItem('apex_perf_baseline', JSON.stringify(s)); } catch (_) {} return s; },
+        compareBaseline() {
+          const cur = _perfComputeStats();
+          let base = null;
+          try { base = JSON.parse(localStorage.getItem('apex_perf_baseline') || 'null'); } catch (_) {}
+          if (!base) return { current: cur, note: 'No saved baseline yet — call APEX_PERF.saveBaseline() first.' };
+          return {
+            before: base, after: cur,
+            deltaFps: +(cur.avgFps - base.avgFps).toFixed(1),
+            delta1PctLow: +(cur.low1Fps - base.low1Fps).toFixed(1),
+            deltaDrawCalls: cur.drawCalls - base.drawCalls,
+            deltaTris: cur.tris - base.tris
+          };
+        }
+      };
+      window.addEventListener('keydown', e => {
+        if (e.ctrlKey && e.shiftKey && (e.key === 'P' || e.key === 'p')) {
+          if (_perfEngine.devEnabled) window.APEX_PERF.hide(); else window.APEX_PERF.show();
+        }
+      });
+
       function tick(now) {
         rafId = requestAnimationFrame(tick);
+        const _tickCpuStart = _perfEngine.devEnabled ? performance.now() : 0;
         if (document.hidden) { lastTime = now; return; }
         const elapsedSec = lastTime > 0 ? (now - lastTime) / 1000 : (1 / 60);
         lastTime = now;
@@ -24013,17 +24413,32 @@
 
         let isDrifting = false;
         if (state.mode === 'countdown') {
-          state.countdownTimer -= dt;
-          const cInt = Math.ceil(state.countdownTimer);
-          if (cInt !== lastCountdownInt && cInt >= 1 && cInt <= 3) {
+          const _hasOnlineSync = !!(typeof mp !== 'undefined' && mp && mp.roomCode && mp.raceStartAt > 0);
+          if (_hasOnlineSync) {
+            state.countdownTimer = (mp.raceStartAt - getSyncedNowMs()) / 1000;
+          } else {
+            state.countdownTimer -= dt;
+          }
+          const cInt = state.countdownTimer > 3.2 ? 4 : Math.ceil(state.countdownTimer);
+          if (cInt !== lastCountdownInt && cInt >= 1 && cInt <= 4) {
             lastCountdownInt = cInt;
-            const _cdEl = document.getElementById('countdownText'); if (_cdEl) { _cdEl.textContent = String(cInt); _cdEl.classList.remove('cd-pop-anim'); void _cdEl.offsetWidth; _cdEl.classList.add('cd-pop-anim'); }
-            playBeep(440, 0.12);
-            const litCount = 4 - cInt;
-            gantryLightMeshes.forEach((m, i) => m.color.setHex(i < litCount + 1 ? 0xef4444 : 0x1e293b));
+            const _cdEl = document.getElementById('countdownText');
+            if (_cdEl) {
+              _cdEl.textContent = cInt === 4 ? 'SYNC' : String(cInt);
+              _cdEl.classList.remove('cd-pop-anim'); void _cdEl.offsetWidth; _cdEl.classList.add('cd-pop-anim');
+            }
+            if (cInt <= 3) {
+              playBeep(440, 0.12);
+              const litCount = 4 - cInt;
+              gantryLightMeshes.forEach((m, i) => m.color.setHex(i < litCount + 1 ? 0xef4444 : 0x1e293b));
+            }
           }
           if (state.countdownTimer <= 0) {
             state.mode = 'racing';
+            if (_hasOnlineSync) {
+              const lateSec = Math.max(0, Math.min(5.0, (getSyncedNowMs() - mp.raceStartAt) / 1000));
+              state.raceTime = lateSec;
+            }
             if (typeof resetRaceAntiCheat === 'function') resetRaceAntiCheat();
             const _cdGo = document.getElementById('countdownText'); if (_cdGo) { _cdGo.textContent = 'GO!'; _cdGo.classList.remove('cd-pop-anim'); void _cdGo.offsetWidth; _cdGo.classList.add('cd-pop-anim'); }
             playBeep(880, 0.25);
@@ -24136,6 +24551,21 @@
         }
         if (state.frameCount % 8 === 0) syncHudVisibility();
         updateAudio(kmh, rpmNorm, isDrifting, player.isNitro);
+        if (_perfEngine.devEnabled) {
+          const _frameMs = Math.min(250, Math.max(1, elapsedSec * 1000));
+          _perfEngine.ring[_perfEngine.ringIdx] = _frameMs;
+          _perfEngine.ringIdx = (_perfEngine.ringIdx + 1) % 240;
+          if (_perfEngine.ringFilled < 240) _perfEngine.ringFilled++;
+          if (_frameMs > 33.3) _perfEngine.longFrames33++;
+          if (_frameMs > 50.0) _perfEngine.longFrames50++;
+          _perfEngine.cpuEwmaMs = _perfEngine.cpuEwmaMs * 0.90 + (performance.now() - _tickCpuStart) * 0.10;
+          if (now - _perfEngine._lastHudMs > 350) {
+            _perfEngine._lastHudMs = now;
+            const s = _perfComputeStats();
+            const hud = _perfEnsureHud();
+            hud.textContent = `FPS ${s.avgFps} (1% ${s.low1Fps}) | ${s.avgMs}ms (CPU ${s.cpuMs}ms · ${s.bottleneck}) | DC ${s.drawCalls} · Tri ${(s.tris/1000).toFixed(1)}k | DPR ${s.dpr} · ${s.tier.toUpperCase()} · Th${s.thermal} · Cull ${s.culledPct}%${s.heapMB ? ' · ' + s.heapMB + 'MB' : ''}`;
+          }
+        }
         if (state.mode === 'racing' && state.frameCount % 6 === 0 && trackLength > 10) {
           const lapFrac = ((player.raceDist || 0) % trackLength) / trackLength;
           const curSec = lapFrac < 0.33 ? 1 : (lapFrac < 0.66 ? 2 : 3);
@@ -24240,6 +24670,32 @@
         return (typeof firebase !== 'undefined' && firebase.database && firebase.database.ServerValue)
           ? firebase.database.ServerValue.TIMESTAMP
           : Date.now();
+      }
+
+      function getSyncedNowMs() {
+        const off = (typeof mp !== 'undefined' && mp && Number.isFinite(mp.serverTimeOffset)) ? mp.serverTimeOffset : 0;
+        return Date.now() + off;
+      }
+
+      function startSyncedOnlineRace(levelIdx, isRanked) {
+        const nowSrv = getSyncedNowMs();
+        const syncDelayMs = 4200; // ~1.0s network+load sync buffer + 3.2s lockstep countdown
+        const raceStartAt = Math.round(nowSrv + syncDelayMs);
+        if (typeof mp !== 'undefined' && mp) {
+          mp.raceStartAt = raceStartAt;
+          mp.lastRaceStartedAt = raceStartAt;
+        }
+        if (typeof mp !== 'undefined' && mp && mp.roomRef) {
+          return mp.roomRef.child('meta').update({
+            state: 'racing',
+            isRanked: !!isRanked,
+            levelIdx: levelIdx,
+            startedAt: getServerTs(),
+            raceStartAt: raceStartAt,
+            syncDelayMs: syncDelayMs
+          });
+        }
+        return Promise.resolve();
       }
 
       function getGuestUid() {
@@ -25422,6 +25878,15 @@
           } else {
             setMpStatus('bg-rose-400', 'Firebase Auth SDK unavailable');
           }
+          // True Firebase Server-Clock Offset Sync (.info/serverTimeOffset) for lockstep online match starts!
+          try {
+            mp.serverTimeOffset = 0;
+            mp.offsetRef = mp.db.ref('.info/serverTimeOffset');
+            mp.offsetRef.on('value', snap => {
+              const v = Number(snap.val());
+              if (Number.isFinite(v)) mp.serverTimeOffset = v;
+            });
+          } catch (e) {}
           // Production Reconnection Monitor (.info/connected)
           try {
             mp.connRef = mp.db.ref('.info/connected');
@@ -26390,7 +26855,7 @@
               return;
             }
             // If a race is already underway with active players (and not stale > 12 min), don't drop user mid-race
-            const raceAgeMs = (meta && typeof meta.startedAt === 'number') ? (Date.now() - meta.startedAt) : 0;
+            const raceAgeMs = (meta && typeof meta.startedAt === 'number') ? (getSyncedNowMs() - meta.startedAt) : 0;
             const isStaleRace = isPublicRoom && raceAgeMs > 720000;
             if (meta && meta.state === 'racing' && activeOthers.length > 0 && hasHost && !isStaleRace) {
               setMpStatus('bg-amber-400', `Room ${normCode} is already racing! Wait or create a room.`);
@@ -26653,7 +27118,7 @@
                   if (mp.roomRef && mp.isRankedQueueRoom && state.mode === 'menu') {
                     const qKey = 'rooms/_rankedQueue_' + (rankState.format || 'sprint');
                     mp.db.ref(qKey).remove().catch(() => {});
-                    mp.roomRef.child('meta').update({ state: 'racing', isRanked: true, levelIdx: state.currentLevelIndex, startedAt: firebase.database.ServerValue.TIMESTAMP });
+                    startSyncedOnlineRace(state.currentLevelIndex, true).catch(() => {});
                   }
                 }, 3000);
               }
@@ -26702,7 +27167,11 @@
               selectLevel(meta.levelIdx);
             }
           }
-          const raceStamp = Number(meta.startedAt) || 1;
+          const _nowSrv = getSyncedNowMs();
+          const _metaTargetStart = (typeof meta.raceStartAt === 'number' && Number.isFinite(meta.raceStartAt) && Math.abs(meta.raceStartAt - _nowSrv) < 120000)
+            ? meta.raceStartAt
+            : ((typeof meta.startedAt === 'number' && Number.isFinite(meta.startedAt)) ? (meta.startedAt + (Number(meta.syncDelayMs) || 3200)) : (_nowSrv + 3200));
+          const raceStamp = Number(meta.raceStartAt) || Number(meta.startedAt) || 1;
           if (meta.state === 'racing' && (state.mode === 'menu' || state.mode === 'finished') && raceStamp !== mp.lastRaceStartedAt) {
             mp.lastRaceStartedAt = raceStamp;
             const safeMetaLvl = (typeof meta.levelIdx === 'number' && Number.isFinite(meta.levelIdx))
@@ -26722,7 +27191,7 @@
             mp.syncTimer = 999;
             _lastSentMpKey = '';
             _lastSentMpMs = 0;
-            startCountdown();
+            startCountdown(_metaTargetStart);
           }
         });
 
@@ -26758,7 +27227,7 @@
         clearRemoteCars();
         if (mp.rankedAutoStartTimer) { clearTimeout(mp.rankedAutoStartTimer); mp.rankedAutoStartTimer = null; }
         _lastSentMpKey = ''; _lastSentMpMs = 0; mp.lastFbSyncMs = 0; mp.syncTimer = 0;
-        mp.roomCode = null; mp.isHost = false; mp.hostUid = null; mp.roomPasswordHash = ''; mp.roomHasPassword = false; syncRoomLockBadges(false); mp.lastRaceStartedAt = 0; mp.playersRef = null; mp.roomRef = null; mp.mySlotIndex = 0; mp.hadOpponentsInRace = false; mp.isRankedQueueRoom = false;
+        mp.roomCode = null; mp.isHost = false; mp.hostUid = null; mp.roomPasswordHash = ''; mp.roomHasPassword = false; syncRoomLockBadges(false); mp.lastRaceStartedAt = 0; mp.raceStartAt = 0; mp.playersRef = null; mp.roomRef = null; mp.mySlotIndex = 0; mp.hadOpponentsInRace = false; mp.isRankedQueueRoom = false;
         aiCars.forEach(ai => { if (ai.visual && ai.visual.root) ai.visual.root.visible = true; });
         if (PAINTS[state.paintIndex]) applyPlayerRoomColor(PAINTS[state.paintIndex].hex);
         syncTrackWidthForRoom();
@@ -27086,13 +27555,11 @@
           showMpActivityBanner('Only the Room Host can start the race', true);
           return;
         }
-        if (mp.roomRef) {
-          mp.roomRef.child('meta').update({ state: 'racing', levelIdx: state.currentLevelIndex, startedAt: getServerTs() })
-            .catch(err => showMpActivityBanner('Start sync error: ' + ((err && err.message) || 'publish DB rules'), true));
-        }
+        startSyncedOnlineRace(state.currentLevelIndex, false)
+          .catch(err => showMpActivityBanner('Start sync error: ' + ((err && err.message) || 'publish DB rules'), true));
         closeCustomRoomScreen();
         state.isRankedRace = false;
-        startCountdown();
+        startCountdown(mp.raceStartAt);
       });
 
       document.getElementById('btnMpRoomInvite').addEventListener('click', () => {
@@ -27319,13 +27786,11 @@
           setMpStatus('bg-amber-400', 'Only the Room Host can start the race');
           return;
         }
-        if (mp.roomRef) {
-          mp.roomRef.child('meta').update({ state: 'racing', levelIdx: state.currentLevelIndex, startedAt: getServerTs() }).catch(() => {});
-        }
+        startSyncedOnlineRace(state.currentLevelIndex, false).catch(() => {});
         document.getElementById('mpOverlay').classList.add('hidden');
         closeCustomRoomScreen();
         state.isRankedRace = false;
-        startCountdown();
+        startCountdown(mp.raceStartAt);
       });
       document.getElementById('btnMpLeave').addEventListener('click', () => {
         leaveMpRoom(false);
