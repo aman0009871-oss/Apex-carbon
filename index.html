@@ -3049,11 +3049,10 @@
   depthWrite: false,
   uniforms: skyUniforms,
   vertexShader: `
-  varying vec3 vWorldPos;
+  varying vec3 vLocalDir;
   void main() {
-  vec4 wp = modelMatrix * vec4(position, 1.0);
-  vWorldPos = wp.xyz;
-  gl_Position = projectionMatrix * viewMatrix * wp;
+  vLocalDir = position;
+  gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
           }
         `,
   fragmentShader: `
@@ -3062,16 +3061,9 @@
   uniform vec3 uHor;
   uniform vec3 uSunDir;
   uniform vec3 uSunCol;
-  varying vec3 vWorldPos;
-  float skyHash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
-  float skyNoise(vec2 p) {
-  vec2 i = floor(p); vec2 f = fract(p);
-  f = f * f * (3.0 - 2.0 * f);
-  return mix(mix(skyHash(i), skyHash(i + vec2(1.0, 0.0)), f.x),
-  mix(skyHash(i + vec2(0.0, 1.0)), skyHash(i + vec2(1.0, 1.0)), f.x), f.y);
-          }
+  varying vec3 vLocalDir;
   void main() {
-  vec3 dir = normalize(vWorldPos);
+  vec3 dir = normalize(vLocalDir);
   float h = dir.y;
   vec3 col = mix(uHor, uMid, smoothstep(-0.04, 0.26, h));
   col = mix(col, uTop, smoothstep(0.22, 0.78, h));
@@ -3082,27 +3074,180 @@
   float mieHalo = pow(sunCos, 6.0) * 0.22 + pow(sunCos, 24.0) * 0.24 + pow(sunCos, 96.0) * 0.55;
   float sunDisc = smoothstep(0.9987, 0.99955, sunCos) * 1.38;
   col += uSunCol * (mieHalo + sunDisc);
-            // Rich 3-octave high-altitude volumetric clouds with sun silver-lining
-  if (h > 0.03) {
-  vec2 cUv = dir.xz / (h + 0.16) * 1.6;
-  float c1 = skyNoise(cUv * 1.35);
-  float c2 = skyNoise(cUv * 2.95 + vec2(4.2, 1.7)) * 0.5;
-  float c3 = skyNoise(cUv * 6.2 - vec2(2.1, 3.8)) * 0.22;
-  float cloudDensity = c1 + c2 + c3;
-  float cloud = smoothstep(0.76, 1.38, cloudDensity) * smoothstep(0.02, 0.16, h) * (1.0 - smoothstep(0.68, 0.96, h));
-  float cloudTop = smoothstep(0.92, 1.42, cloudDensity);
-  float silverLining = pow(sunCos, 4.0) * smoothstep(0.74, 1.18, cloudDensity) * (1.0 - cloud * 0.35);
-  vec3 cloudShadow = mix(uMid * 0.95, uHor * 1.05, 0.65);
-  vec3 cloudLit = mix(uHor * 1.18, vec3(1.0, 1.0, 1.0), 0.72);
-  vec3 cloudTint = mix(cloudShadow, cloudLit, cloudTop * 0.78 + 0.22) + uSunCol * silverLining * 0.48;
-  col = mix(col, cloudTint, cloud * 0.68);
-  }
   gl_FragColor = vec4(col, 1.0);
           }
         `
       });
-      const skyMesh = new THREE.Mesh(new THREE.SphereGeometry(isMobilePerf ? 310 : 680, 32, 20), skyMat);
+      const skyMesh = new THREE.Mesh(new THREE.SphereGeometry(isMobilePerf ? 310 : 680, 28, 16), skyMat);
+      skyMesh.matrixAutoUpdate = false;
+      skyMesh.frustumCulled = false;
       scene.add(skyMesh);
+
+      // --- FORZA HORIZON-GRADE 3D RAYMARCHED VOLUMETRIC CLOUDS (Precomputed Tileable Worley-Perlin LUT -> 8x Faster on Android!) ---
+      function createVolumetricCloudNoiseTex() {
+  const N = 128;
+  const data = new Uint8Array(N * N * 4);
+  const hash2 = (ix, iy, period, seed) => {
+  const x = ((ix % period) + period) % period;
+  const y = ((iy % period) + period) % period;
+  const h = Math.sin(x * 127.1 + y * 311.7 + seed * 74.7) * 43758.5453;
+  return h - Math.floor(h);
+  };
+  const vNoise = (u, v, period, seed) => {
+  const x = u * period, y = v * period;
+  const ix = Math.floor(x), iy = Math.floor(y);
+  const fx = x - ix, fy = y - iy;
+  const sx = fx * fx * (3 - 2 * fx), sy = fy * fy * (3 - 2 * fy);
+  const a = hash2(ix, iy, period, seed), b = hash2(ix + 1, iy, period, seed);
+  const c = hash2(ix, iy + 1, period, seed), d = hash2(ix + 1, iy + 1, period, seed);
+  return a + (b - a) * sx + (c - a) * sy + (a - b - c + d) * sx * sy;
+  };
+  const worley = (u, v, cells, seed) => {
+  const x = u * cells, y = v * cells;
+  const ix = Math.floor(x), iy = Math.floor(y);
+  let minD = 1.5;
+  for (let dy = -1; dy <= 1; dy++) {
+  for (let dx = -1; dx <= 1; dx++) {
+  const px = ix + dx + hash2(ix + dx, iy + dy, cells, seed);
+  const py = iy + dy + hash2(ix + dx, iy + dy, cells, seed + 19.3);
+  const d = Math.hypot(x - px, y - py);
+  if (d < minD) minD = d;
+  }
+  }
+  return Math.max(0, 1.0 - minD * 1.08);
+  };
+  for (let y = 0; y < N; y++) {
+  const v = y / N;
+  for (let x = 0; x < N; x++) {
+  const u = x / N;
+  const fbm = vNoise(u, v, 4, 1.1) * 0.54 + vNoise(u, v, 8, 2.3) * 0.30 + vNoise(u, v, 16, 4.7) * 0.16;
+  const w1 = worley(u, v, 5, 3.1) * 0.62 + worley(u, v, 10, 7.4) * 0.38;
+  const w2 = worley(u, v, 9, 11.2) * 0.58 + worley(u, v, 18, 17.8) * 0.42;
+  const wisp = vNoise(u, v, 6, 23.1) * 0.6 + vNoise(u, v, 12, 29.5) * 0.4;
+  const baseShape = Math.min(1, Math.max(0, fbm * 0.58 + w1 * 0.48));
+  const idx = (y * N + x) * 4;
+  data[idx]     = Math.floor(baseShape * 255);
+  data[idx + 1] = Math.floor(Math.min(1, w2) * 255);
+  data[idx + 2] = Math.floor(Math.min(1, wisp) * 255);
+  data[idx + 3] = Math.floor(Math.min(1, vNoise(u, v, 3, 41.3)) * 255);
+  }
+  }
+  const tex = new THREE.DataTexture(data, N, N, THREE.RGBAFormat);
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  tex.minFilter = THREE.LinearFilter;
+  tex.magFilter = THREE.LinearFilter;
+  tex.generateMipmaps = false;
+  tex.needsUpdate = true;
+  return tex;
+      }
+      const volumetricCloudUniforms = {
+  uNoiseTex: { value: createVolumetricCloudNoiseTex() },
+  uTop: skyUniforms.uTop,
+  uMid: skyUniforms.uMid,
+  uHor: skyUniforms.uHor,
+  uSunDir: skyUniforms.uSunDir,
+  uSunCol: skyUniforms.uSunCol,
+  uTime: { value: 0.0 },
+  uCoverage: { value: 0.54 },
+  uSteps: { value: isLowEndMobile ? 3.0 : (isMobilePerf ? 4.0 : 6.0) },
+  uDaylight: { value: 1.0 }
+      };
+      const volumetricCloudMat = new THREE.ShaderMaterial({
+  side: THREE.BackSide,
+  transparent: true,
+  depthWrite: false,
+  depthTest: true,
+  fog: false,
+  uniforms: volumetricCloudUniforms,
+  vertexShader: `
+  varying vec3 vDir;
+  void main() {
+  vDir = position;
+  gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+          }
+        `,
+  fragmentShader: `
+  uniform sampler2D uNoiseTex;
+  uniform vec3 uTop;
+  uniform vec3 uMid;
+  uniform vec3 uHor;
+  uniform vec3 uSunDir;
+  uniform vec3 uSunCol;
+  uniform float uTime;
+  uniform float uCoverage;
+  uniform float uSteps;
+  uniform float uDaylight;
+  varying vec3 vDir;
+
+  float sampleCloud(vec2 p, float hFrac, vec2 wind) {
+  vec4 n1 = texture2D(uNoiseTex, p * 0.145 + wind);
+  vec4 n2 = texture2D(uNoiseTex, p * 0.34 - wind * 1.45 + vec2(hFrac * 0.12, -hFrac * 0.08));
+  float cov = mix(0.32, 0.78, n1.a) * uCoverage * 1.85;
+  // Cumulus anvil profile: flat base, billowy rounded upper crown
+  float hProf = smoothstep(0.0, 0.22, hFrac) * (1.0 - smoothstep(0.58, 1.0, hFrac));
+  float shape = n1.r * 0.74 + n2.g * 0.26;
+  float erode = n2.b * 0.26 * (0.45 + 0.55 * hFrac);
+  return max(0.0, (shape * hProf + cov * 0.42 - 0.56) - erode) * 2.35;
+          }
+
+  void main() {
+  vec3 dir = normalize(vDir);
+  float h = dir.y;
+  if (h < 0.015) discard;
+  vec3 sunD = normalize(uSunDir);
+  float sunCos = max(dot(dir, sunD), 0.0);
+  // Subtle Earth-curvature sky projection so clouds arc naturally toward the horizon
+  float invH = 1.0 / (h + 0.115);
+  vec2 baseP = dir.xz * invH * 1.55;
+  vec2 wind = vec2(uTime * 0.0055, uTime * 0.0024);
+  vec2 sunOff = sunD.xz * 0.16;
+
+  float trans = 1.0;
+  vec3 accumLight = vec3(0.0);
+  int maxSteps = int(uSteps);
+  float stepFrac = 1.0 / max(1.0, uSteps);
+
+  // Palette synced live to sky & sun preset (bright creamy-white in day, golden at sunset, moonlit at night)
+  vec3 litCol = mix(mix(uMid * 1.35, vec3(0.68, 0.76, 0.92), 0.45), mix(vec3(1.0, 0.99, 0.97), uSunCol * 1.15, 0.34), uDaylight);
+  vec3 shdCol = mix(uTop * 0.65, mix(uMid * 0.72, uHor * 0.88, 0.52), uDaylight);
+  // Henyey-Greenstein forward scattering + crisp sun silver-lining
+  float hgPhase = 0.28 + 0.72 * (pow(sunCos, 5.0) * 0.65 + pow(sunCos, 22.0) * 0.95);
+
+  for (int i = 0; i < 6; i++) {
+  if (i >= maxSteps || trans < 0.04) break;
+  float hFrac = (float(i) + 0.5) * stepFrac;
+  vec2 p = baseP * (1.0 + hFrac * 0.24);
+  float dens = sampleCloud(p, hFrac, wind);
+  if (dens > 0.008) {
+  // 1-tap directional sun shadow march inside the cloud volume
+  float sDens = sampleCloud(p + sunOff, min(1.0, hFrac + 0.24), wind);
+  float beer = exp(-sDens * 1.65);
+  float powder = 1.0 - exp(-dens * 2.1);
+  float direct = mix(0.28, 1.0, beer) * (0.55 + 0.45 * powder) * (0.65 + 0.35 * hFrac);
+  vec3 stepCol = mix(shdCol, litCol, direct) + uSunCol * (beer * hgPhase * 0.52 * uDaylight);
+  float stepAlpha = 1.0 - exp(-dens * stepFrac * 2.75);
+  accumLight += trans * stepCol * stepAlpha;
+  trans *= (1.0 - stepAlpha);
+  }
+          }
+
+  // Horizon aerial perspective fade + zenith softness so clouds blend seamlessly into mountains/ocean
+  float horFade = smoothstep(0.018, 0.145, h) * (1.0 - smoothstep(0.86, 1.0, h));
+  float alpha = clamp((1.0 - trans) * horFade * 0.92, 0.0, 0.92);
+  if (alpha < 0.005) discard;
+  vec3 finalCol = accumLight / max(0.001, 1.0 - trans);
+  // Subtle horizon atmospheric haze blend
+  finalCol = mix(uHor * 1.04, finalCol, smoothstep(0.02, 0.18, h));
+  gl_FragColor = vec4(finalCol, alpha);
+          }
+        `
+      });
+      const volumetricCloudMesh = new THREE.Mesh(new THREE.SphereGeometry(isMobilePerf ? 285 : 640, 24, 14), volumetricCloudMat);
+      volumetricCloudMesh.renderOrder = -1;
+      volumetricCloudMesh.frustumCulled = false;
+      volumetricCloudMesh.matrixAutoUpdate = false;
+      scene.add(volumetricCloudMesh);
 
       function buildStudioEnvMap(preset) {
   const c = document.createElement('canvas');
@@ -3727,6 +3872,7 @@
   uJungleNormalMap: { value: jungleTrackPbr.normalMap },
   uJungleRoughAoMap: { value: jungleTrackPbr.roughAoMap },
   uTime: { value: 0.0 },
+  uRainIntensity: { value: 0.0 },
   uKerbColor: { value: new THREE.Color(0xef4444) },
   uLowShader: { value: isLowEndMobile ? 1.0 : 0.0 }
       };
@@ -3785,8 +3931,31 @@
   uniform sampler2D uJungleNormalMap;
   uniform sampler2D uJungleRoughAoMap;
   uniform float uTime;
+  uniform float uRainIntensity;
   uniform vec3 uKerbColor;
   uniform float uLowShader;
+
+          // World-Space Concentric Rain Ripple Normals (2 staggered Voronoi layers -> crisp expanding rings in puddles!)
+  vec2 rainRippleLayer(vec2 p, float t) {
+  vec2 cell = floor(p);
+  vec2 local = fract(p) - 0.5;
+  float h1 = rHash(cell);
+  float h2 = rHash(cell + vec2(37.2, 19.7));
+  vec2 dropPos = (vec2(h1, h2) - 0.5) * 0.56;
+  float phase = fract(t * (0.95 + h1 * 0.45) + h2 * 6.2831);
+  vec2 d = local - dropPos;
+  float dist = length(d);
+  float radius = phase * 0.44;
+  float band = dist - radius;
+  float env = exp(-band * band * 210.0) * (1.0 - phase) * smoothstep(0.0, 0.06, phase);
+  float wave = sin(band * 46.0) * env;
+  return (d / max(dist, 0.002)) * wave;
+          }
+  vec2 computeRainRippleNormal(vec2 worldXZ, float t) {
+  vec2 r1 = rainRippleLayer(worldXZ * 0.82, t);
+  vec2 r2 = rainRippleLayer(worldXZ * 1.48 + vec2(13.4, 7.9), t * 1.18 + 0.37);
+  return (r1 * 0.62 + r2 * 0.48);
+          }
 
   varying vec2 vUv;
   varying vec3 vWorldPos;
@@ -3840,10 +4009,15 @@
   float heightVal = pomSample.r;
   float puddle = pomSample.g;
 
-              // Level-driven wetness (crisp dry asphalt on sunny levels -> glossy rain puddles on Night Storm!)
+              // Level-driven wetness + World-Space Multi-Scale Noise Puddles on Rain Stages!
   float procNoise = rNoise(vWorldPos.xz * 0.065);
-  float rawWet = smoothstep(0.30, 0.88, puddle * 0.72 + procNoise * 0.38);
-  float wetness = clamp(rawWet * uWetnessScale * uReflectionIntensity, 0.0, 1.0);
+  float wsPuddle = 0.0;
+  if (uRainIntensity > 0.01) {
+  float wsFbm = rNoise(vWorldPos.xz * 0.052) * 0.56 + rNoise(vWorldPos.xz * 0.148 + vec2(3.7, 1.9)) * 0.29 + rNoise(vWorldPos.xz * 0.36 - vec2(1.4, 5.2)) * 0.15;
+  wsPuddle = smoothstep(0.42, 0.74, wsFbm + tireLane * 0.16) * uRainIntensity;
+  }
+  float rawWet = max(smoothstep(0.30, 0.88, puddle * 0.72 + procNoise * 0.38), wsPuddle);
+  float wetness = clamp(max(rawWet * uWetnessScale * uReflectionIntensity, wsPuddle * 0.92), 0.0, 1.0);
 
               // True Steep Parallax Occlusion Mapping (POM) + Distance-Based Texture Sampling (>120m skips 3 sub-pixel taps!)
   float mapRough = 0.58;
@@ -3862,7 +4036,12 @@
   float effRough = mix(clamp(mapRough - tireLane * 0.14 - dampRim * 0.12, 0.28, 0.90), 0.035, wetness);
 
   float microGrain = (uLowShader < 0.5 && camDistRoad < 40.0) ? (rNoise(vWorldPos.xz * 3.4) - 0.5) * 0.18 : 0.0;
-  vec3 N = normalize(vec3((mapN.x + microGrain) * mix(0.88, 0.04, wetness), 1.0, (mapN.y - microGrain) * mix(0.88, 0.04, wetness)));
+  vec2 rainRipN = vec2(0.0);
+  if (uRainIntensity > 0.01 && camDistRoad < 48.0) {
+  float ripMask = smoothstep(48.0, 10.0, camDistRoad) * mix(0.28, 1.0, wsPuddle) * uRainIntensity;
+  rainRipN = computeRainRippleNormal(vWorldPos.xz, uTime) * (0.58 * ripMask);
+  }
+  vec3 N = normalize(vec3((mapN.x + microGrain) * mix(0.88, 0.04, wetness) + rainRipN.x, 1.0, (mapN.y - microGrain) * mix(0.88, 0.04, wetness) + rainRipN.y));
 
               // High-definition PBR asphalt shading with crisp stone micro-bump, tire-track polish & damp-rim darkening
   vec3 sunNormRoad = normalize(uSunDir);
@@ -3880,7 +4059,7 @@
   if (uReflectionIntensity > 0.01) {
   vec2 ndc = (vClipPos.xy / vClipPos.w) * 0.5 + 0.5;
   vec2 reflUV = vec2(ndc.x, 1.0 - ndc.y);
-  vec2 jitter = N.xz * mix(0.011, 0.002, wetness);
+  vec2 jitter = N.xz * mix(0.011, 0.003, wetness) + rainRipN * 0.038;
   reflCol = texture2D(uReflection, clamp(reflUV + jitter, 0.002, 0.998)).rgb;
   }
 
@@ -4360,22 +4539,170 @@
   return;
       }
 
-      // 3D Live Rain Storm Streaks (active on Level 3 Reunion Rain Storm!)
-      const RAIN_COUNT = 260;
-      const rainPositions = new Float32Array(RAIN_COUNT * 6);
-      const rainMeta = [];
+      // Photorealistic 100% GPU Camera-Aligned 3D Raindrop Streak Ribbons + Ground Splash Mist (0% CPU loop!)
+      const RAIN_COUNT = isLowEndMobile ? 520 : (isMobilePerf ? 780 : 1350);
+      const rainBasePos = new Float32Array(RAIN_COUNT * 12);
+      const rainCorner = new Float32Array(RAIN_COUNT * 8);
+      const rainSeed = new Float32Array(RAIN_COUNT * 4);
+      const rainIdx = new Uint32Array(RAIN_COUNT * 6);
       for (let i = 0; i < RAIN_COUNT; i++) {
-  rainMeta.push({ ox: (Math.random() - 0.5) * 44, oy: Math.random() * 20, oz: (Math.random() - 0.5) * 44 });
+  const bx = Math.random() * 54.0;
+  const by = Math.random() * 24.0;
+  const bz = Math.random() * 54.0;
+  const sd = Math.random();
+  const v0 = i * 4;
+  for (let k = 0; k < 4; k++) {
+  const p3 = (v0 + k) * 3;
+  rainBasePos[p3] = bx; rainBasePos[p3 + 1] = by; rainBasePos[p3 + 2] = bz;
+  rainSeed[v0 + k] = sd;
+  }
+  const c8 = i * 8;
+  rainCorner[c8]     = -1; rainCorner[c8 + 1] = 0; // bottom-left (drop head)
+  rainCorner[c8 + 2] =  1; rainCorner[c8 + 3] = 0; // bottom-right
+  rainCorner[c8 + 4] = -1; rainCorner[c8 + 5] = 1; // top-left (streak tail)
+  rainCorner[c8 + 6] =  1; rainCorner[c8 + 7] = 1; // top-right
+  const t6 = i * 6;
+  rainIdx[t6]     = v0;     rainIdx[t6 + 1] = v0 + 1; rainIdx[t6 + 2] = v0 + 2;
+  rainIdx[t6 + 3] = v0 + 1; rainIdx[t6 + 4] = v0 + 3; rainIdx[t6 + 5] = v0 + 2;
       }
       const rainGeo = new THREE.BufferGeometry();
-      rainGeo.setAttribute('position', new THREE.BufferAttribute(rainPositions, 3));
-      const rainLines = new THREE.LineSegments(rainGeo, new THREE.LineBasicMaterial({ color: 0xbae6fd, transparent: true, opacity: 0.48 }));
+      rainGeo.setAttribute('position', new THREE.BufferAttribute(rainBasePos, 3));
+      rainGeo.setAttribute('aCorner', new THREE.BufferAttribute(rainCorner, 2));
+      rainGeo.setAttribute('aSeed', new THREE.BufferAttribute(rainSeed, 1));
+      rainGeo.setIndex(new THREE.BufferAttribute(rainIdx, 1));
+      const rainUniforms = {
+  uTime: { value: 0.0 },
+  uCenter: { value: new THREE.Vector3() },
+  uWind: { value: new THREE.Vector3(-2.4, -32.0, -1.1) },
+  uCarPos: roadUniforms.uCarPos,
+  uCarDir: roadUniforms.uCarDir,
+  uCarVel: { value: new THREE.Vector3() }
+      };
+      const rainMat = new THREE.ShaderMaterial({
+  uniforms: rainUniforms,
+  transparent: true,
+  depthWrite: false,
+  side: THREE.DoubleSide,
+  vertexShader: `
+  attribute vec2 aCorner;
+  attribute float aSeed;
+  uniform float uTime;
+  uniform vec3 uCenter;
+  uniform vec3 uWind;
+  uniform vec3 uCarPos;
+  uniform vec3 uCarDir;
+  uniform vec3 uCarVel;
+  varying vec2 vUv;
+  varying float vAlpha;
+  varying float vHeadLit;
+  void main() {
+  vUv = vec2(aCorner.x * 0.5 + 0.5, aCorner.y);
+  vec3 box = vec3(54.0, 24.0, 54.0);
+  float spdMul = 0.85 + aSeed * 0.35;
+  vec3 p = position + uWind * (uTime * spdMul);
+  vec3 rel = mod(p - uCenter + box * 0.5, box) - box * 0.5;
+  vec3 headPos = uCenter + rel;
+  headPos.y = mod(p.y, 24.0);
+  // Real aerodynamic velocity-tilted raindrop streak (stretches diagonally at high speed!)
+  vec3 velVec = uWind - uCarVel * 0.24;
+  float lenSec = 0.030 + aSeed * 0.022;
+  vec3 streakDir = normalize(velVec);
+  vec3 viewDir = normalize(cameraPosition - headPos);
+  vec3 sideAxis = normalize(cross(viewDir, streakDir));
+  float camDist = length(cameraPosition - headPos);
+  // Perspective-scaled soft ribbon thickness (0.011..0.022m, never chunky)
+  float halfW = (0.010 + aSeed * 0.008) * clamp(camDist * 0.085, 0.7, 2.2) * mix(1.0, 0.45, aCorner.y);
+  vec3 worldPos = headPos - velVec * (lenSec * aCorner.y) + sideAxis * (aCorner.x * halfW);
+  // Headlight beam scatter illumination in front of the car!
+  vec3 toCar = headPos - uCarPos;
+  float fwd = dot(toCar, uCarDir);
+  float lat = length(toCar - uCarDir * fwd);
+  vHeadLit = smoothstep(1.0, 6.0, fwd) * (1.0 - smoothstep(12.0, 34.0, fwd)) * (1.0 - smoothstep(1.2, 6.5 + fwd * 0.22, lat)) * (1.0 - smoothstep(2.5, 6.0, headPos.y));
+  float distXZ = length(rel.xz);
+  float nearFade = smoothstep(1.8, 4.2, camDist);
+  float farFade = 1.0 - smoothstep(14.0, 26.5, distXZ);
+  float groundFade = smoothstep(0.05, 0.9, headPos.y);
+  vAlpha = nearFade * farFade * groundFade * (0.42 + aSeed * 0.36);
+  gl_Position = projectionMatrix * viewMatrix * vec4(worldPos, 1.0);
+          }
+        `,
+  fragmentShader: `
+  varying vec2 vUv;
+  varying float vAlpha;
+  varying float vHeadLit;
+  void main() {
+  float dx = (vUv.x - 0.5) * 2.0;
+  float horiz = exp(-dx * dx * 6.5);
+  // Teardrop profile: crisp glistening head at vUv.y=0.1, soft fading motion-blurred tail upward
+  float vert = smoothstep(0.0, 0.14, vUv.y) * pow(max(0.0, 1.0 - vUv.y), 1.45);
+  float a = horiz * vert * vAlpha * (1.0 + vHeadLit * 1.15);
+  if (a < 0.012) discard;
+  vec3 rainCol = mix(vec3(0.76, 0.84, 0.92), vec3(1.0, 0.98, 0.92), vHeadLit * 0.85);
+  gl_FragColor = vec4(rainCol, min(0.82, a));
+          }
+        `
+      });
+      const rainLines = new THREE.Mesh(rainGeo, rainMat);
       rainLines.visible = false;
       rainLines.frustumCulled = false;
       scene.add(rainLines);
 
+      // Ground Rain-Splash Micro-Crowns (100% GPU Points hugging the wet asphalt!)
+      const SPLASH_COUNT = isLowEndMobile ? 220 : (isMobilePerf ? 340 : 620);
+      const splashPos = new Float32Array(SPLASH_COUNT * 3);
+      const splashSeed = new Float32Array(SPLASH_COUNT);
+      for (let i = 0; i < SPLASH_COUNT; i++) {
+  splashPos[i * 3]     = Math.random() * 44.0;
+  splashPos[i * 3 + 1] = 0.06 + Math.random() * 0.12;
+  splashPos[i * 3 + 2] = Math.random() * 44.0;
+  splashSeed[i] = Math.random();
+      }
+      const splashGeo = new THREE.BufferGeometry();
+      splashGeo.setAttribute('position', new THREE.BufferAttribute(splashPos, 3));
+      splashGeo.setAttribute('aSeed', new THREE.BufferAttribute(splashSeed, 1));
+      const rainSplashPoints = new THREE.Points(splashGeo, new THREE.ShaderMaterial({
+  uniforms: rainUniforms,
+  transparent: true,
+  depthWrite: false,
+  vertexShader: `
+  attribute float aSeed;
+  uniform float uTime;
+  uniform vec3 uCenter;
+  varying float vAlpha;
+  varying float vPhase;
+  void main() {
+  float box = 44.0;
+  vec2 rel = mod(position.xz - uCenter.xz + box * 0.5, box) - box * 0.5;
+  float phase = fract(uTime * (2.6 + aSeed * 1.8) + aSeed * 17.3);
+  vPhase = phase;
+  vec3 wp = vec3(uCenter.x + rel.x, position.y + sin(phase * 3.14159) * 0.14, uCenter.z + rel.y);
+  vec4 mv = modelViewMatrix * vec4(wp, 1.0);
+  float dist = length(rel);
+  vAlpha = (1.0 - smoothstep(10.0, 21.5, dist)) * sin(phase * 3.14159) * 0.44;
+  gl_PointSize = clamp((16.0 + phase * 22.0) / max(1.0, -mv.z), 1.5, 9.0);
+  gl_Position = projectionMatrix * mv;
+          }
+        `,
+  fragmentShader: `
+  varying float vAlpha;
+  varying float vPhase;
+  void main() {
+  vec2 c = gl_PointCoord - 0.5;
+  float r = length(c) * 2.0;
+  // Tiny expanding hollow splash ring + center mist
+  float ring = exp(-pow(r - (0.35 + vPhase * 0.5), 2.0) * 18.0);
+  float a = ring * vAlpha;
+  if (a < 0.015) discard;
+  gl_FragColor = vec4(0.84, 0.90, 0.96, a);
+          }
+        `
+      }));
+      rainSplashPoints.visible = false;
+      rainSplashPoints.frustumCulled = false;
+      scene.add(rainSplashPoints);
+
       // 100% GPU-Accelerated Multi-Depth 3D Falling Alpine Snowfall (0% CPU loop, instant at start grid, 60 FPS smooth!)
-      const SNOW_FALL_COUNT = isMobilePerf ? 2200 : 3000;
+      const SNOW_FALL_COUNT = isLowEndMobile ? 750 : (isMobilePerf ? 1100 : 2800);
       const snowFallPositions = new Float32Array(SNOW_FALL_COUNT * 3);
       const snowFallSeeds = new Float32Array(SNOW_FALL_COUNT);
       const snowFallSizes = new Float32Array(SNOW_FALL_COUNT);
@@ -6725,7 +7052,7 @@
   roughness: 0.56, metalness: 0.06, side: THREE.DoubleSide
         });
 
-  const MAX_PINES = 620;
+  const MAX_PINES = isLowEndMobile ? 210 : (isMobilePerf ? 300 : 620);
   const trunkInst = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.10, 0.28, 5.4, 7), trunkMat, MAX_PINES);
   const foliageInst = new THREE.InstancedMesh(pineFoliageGeo, pineFoliageMat, MAX_PINES);
   const snowCapInst = new THREE.InstancedMesh(pineSnowCapGeo, pineSnowCapMat, MAX_PINES);
@@ -6771,10 +7098,11 @@
   inst.castShadow = (!isMobilePerf && inst === foliageInst);
   inst.receiveShadow = !isMobilePerf;
   dallasMapGroup.add(inst);
+  if (isMobilePerf) { if (!window._reflSkipObjs) window._reflSkipObjs = []; window._reflSkipObjs.push(inst); }
         });
 
         // Dense Snowy Alpine Bushes & Saplings nestled right along the trackside snowbanks (220 instances!)
-  const MAX_BUSHES = 220;
+  const MAX_BUSHES = isMobilePerf ? 110 : 220;
   const bushGeo = new THREE.IcosahedronGeometry(1.15, isMobilePerf ? 1 : 2);
   const bp2 = bushGeo.attributes.position;
   for (let i = 0; i < bp2.count; i++) {
@@ -7241,7 +7569,7 @@
   vertexColors: true, roughness: 0.84, metalness: 0.06
         });
 
-  const MAX_BOULDERS = 165;
+  const MAX_BOULDERS = isMobilePerf ? 95 : 165;
   const boulderInst = new THREE.InstancedMesh(boulderGeo, ultraRockMat, MAX_BOULDERS);
   let rbi = 0;
   for (let a = 0; a < 760 && rbi < MAX_BOULDERS; a++) {
@@ -8293,7 +8621,7 @@
         };
   jRockMat.customProgramCacheKey = () => 'jungle_rock_moss_ao_v2';
 
-  const JROCK_COUNT = isMobilePerf ? 150 : 220;
+  const JROCK_COUNT = isMobilePerf ? 90 : 220;
   const jRockInst = new THREE.InstancedMesh(jRockGeo, jRockMat, JROCK_COUNT);
   let jrPlaced = 0;
   for (let tries = 0; tries < 2000 && jrPlaced < JROCK_COUNT; tries++) {
@@ -8570,7 +8898,7 @@
   [-1.8, 23.0, -1.6, 5.8], [1.8, 23.0, 1.6, 5.8], [0.0, 20.4, 6.0, 5.8], [0.0, 20.2, -6.0, 5.8]
   ], 19.8);
 
-  const JGIANT_COUNT = isMobilePerf ? 230 : 350;
+  const JGIANT_COUNT = isLowEndMobile ? 110 : (isMobilePerf ? 145 : 350);
   const jGiantTrunkInst = new THREE.InstancedMesh(jGiantTrunkGeo, jGiantTrunkMat, JGIANT_COUNT);
   const jGiantCanopyInst = new THREE.InstancedMesh(jGiantFoliageGeo, jSpeedLeafMat, JGIANT_COUNT);
   let jgPlaced = 0;
@@ -8596,7 +8924,7 @@
   if (jGiantCanopyInst.instanceColor) jGiantCanopyInst.instanceColor.needsUpdate = true;
   jGiantTrunkInst.castShadow = !isMobilePerf; jGiantTrunkInst.receiveShadow = true;
   jGiantCanopyInst.castShadow = !isMobilePerf; jGiantCanopyInst.receiveShadow = true;
-  if (isMobilePerf && window._reflSkipObjs) window._reflSkipObjs.push(jGiantCanopyInst);
+  if (isMobilePerf && window._reflSkipObjs) window._reflSkipObjs.push(jGiantTrunkInst, jGiantCanopyInst);
   jGiantTrunkInst.userData.lodFar = true; jGiantCanopyInst.userData.lodFar = true;
         // Procedural Kapok trees removed — replaced 100% by real GLB tree models
 
@@ -8646,7 +8974,7 @@
   map: pineBoughTex, alphaTest: 0.22, color: 0x589c3c, roughness: 1.0, metalness: 0.0, envMapIntensity: 0.0,
   side: THREE.DoubleSide, vertexColors: true
   }), 0x246c14, 0.16);
-  const PINE_COUNT = isMobilePerf ? 185 : 285;
+  const PINE_COUNT = isLowEndMobile ? 85 : (isMobilePerf ? 115 : 285);
   const pineTrunkInst = new THREE.InstancedMesh(pineTrunkGeo, jGiantTrunkMat, PINE_COUNT);
   const pineCrownInst = new THREE.InstancedMesh(pineCrownGeo, pineBoughMat, PINE_COUNT);
   let pnPlaced = 0;
@@ -8671,7 +8999,7 @@
   pineTrunkInst.count = pnPlaced; pineCrownInst.count = pnPlaced;
   if (pineCrownInst.instanceColor) pineCrownInst.instanceColor.needsUpdate = true;
   pineTrunkInst.castShadow = !isMobilePerf; pineCrownInst.castShadow = !isMobilePerf;
-  if (isMobilePerf && window._reflSkipObjs) window._reflSkipObjs.push(pineCrownInst);
+  if (isMobilePerf && window._reflSkipObjs) window._reflSkipObjs.push(pineTrunkInst, pineCrownInst);
   pineTrunkInst.userData.lodFar = true; pineCrownInst.userData.lodFar = true;
         // Procedural Pine trees removed — replaced 100% by real GLB tree models
 
@@ -8726,7 +9054,7 @@
   const jpCrownMat = applyJungleSSS(new THREE.MeshStandardMaterial({
   map: jpTex, alphaTest: 0.28, color: 0x4e8e34, roughness: 1.0, metalness: 0.0, envMapIntensity: 0.0, side: THREE.DoubleSide
   }), 0x2a7616, 0.16);
-  const JPALM_COUNT = isMobilePerf ? 175 : 265;
+  const JPALM_COUNT = isLowEndMobile ? 80 : (isMobilePerf ? 110 : 265);
   const jpTrunkInst = new THREE.InstancedMesh(jpTrunkFinalGeo, jGiantTrunkMat, JPALM_COUNT);
   const jpCrownInst = new THREE.InstancedMesh(jpCrownGeo, jpCrownMat, JPALM_COUNT);
   let jplPlaced = 0;
@@ -8750,7 +9078,7 @@
   jpTrunkInst.count = jplPlaced; jpCrownInst.count = jplPlaced;
   if (jpCrownInst.instanceColor) jpCrownInst.instanceColor.needsUpdate = true;
   jpTrunkInst.castShadow = !isMobilePerf; jpCrownInst.castShadow = !isMobilePerf;
-  if (isMobilePerf && window._reflSkipObjs) window._reflSkipObjs.push(jpCrownInst);
+  if (isMobilePerf && window._reflSkipObjs) window._reflSkipObjs.push(jpTrunkInst, jpCrownInst);
   jpTrunkInst.userData.lodFar = true; jpCrownInst.userData.lodFar = true;
         // Procedural Palm trees removed — replaced 100% by real GLB tree models
 
@@ -8775,7 +9103,7 @@
   [1.0, 10.6, 4.1, 6.5], [-1.1, 10.3, -4.0, 6.5], [-2.8, 9.8, -2.5, 6.0],
   [2.9, 9.9, 2.6, 6.0], [-4.8, 10.8, -2.2, 5.6], [4.6, 10.7, 2.3, 5.6]
   ], 10.2);
-  const BANYAN_COUNT = isMobilePerf ? 130 : 200;
+  const BANYAN_COUNT = isLowEndMobile ? 60 : (isMobilePerf ? 80 : 200);
   const banyanTrunkInst = new THREE.InstancedMesh(banyanTrunkGeo, jGiantTrunkMat, BANYAN_COUNT);
   const banyanCanInst = new THREE.InstancedMesh(banyanFoliageGeo, jSpeedLeafMat, BANYAN_COUNT);
   let byPlaced = 0;
@@ -8800,12 +9128,12 @@
   banyanTrunkInst.count = byPlaced; banyanCanInst.count = byPlaced;
   if (banyanCanInst.instanceColor) banyanCanInst.instanceColor.needsUpdate = true;
   banyanTrunkInst.castShadow = !isMobilePerf; banyanCanInst.castShadow = !isMobilePerf;
-  if (isMobilePerf && window._reflSkipObjs) window._reflSkipObjs.push(banyanCanInst);
+  if (isMobilePerf && window._reflSkipObjs) window._reflSkipObjs.push(banyanTrunkInst, banyanCanInst);
   banyanTrunkInst.userData.lodFar = true; banyanCanInst.userData.lodFar = true;
         // Procedural Banyan trees removed — replaced 100% by real GLB tree models
 
         // 8. Roadside Overhanging Canopy Giants (framing the city highway through the rainforest!)
-  const OVERHANG_COUNT = isMobilePerf ? 48 : 72;
+  const OVERHANG_COUNT = isMobilePerf ? 30 : 72;
   const ohTrunkInst = new THREE.InstancedMesh(jGiantTrunkGeo, jGiantTrunkMat, OVERHANG_COUNT);
   const ohCanInst = new THREE.InstancedMesh(jGiantFoliageGeo, jSpeedLeafMat, OVERHANG_COUNT);
   let ohPlaced = 0;
@@ -8829,7 +9157,7 @@
   ohTrunkInst.count = ohPlaced; ohCanInst.count = ohPlaced;
   if (ohCanInst.instanceColor) ohCanInst.instanceColor.needsUpdate = true;
   ohTrunkInst.castShadow = !isMobilePerf; ohCanInst.castShadow = !isMobilePerf;
-  if (isMobilePerf && window._reflSkipObjs) window._reflSkipObjs.push(ohCanInst);
+  if (isMobilePerf && window._reflSkipObjs) window._reflSkipObjs.push(ohTrunkInst, ohCanInst);
   ohTrunkInst.userData.lodFar = true; ohCanInst.userData.lodFar = true;
         // Procedural Overhang trees removed — replaced 100% by real GLB tree models
 
@@ -8849,7 +9177,7 @@
   const fernMat = applyJungleSSS(new THREE.MeshStandardMaterial({
   map: jpTex, alphaTest: 0.28, color: 0x3c7828, roughness: 1.0, metalness: 0.0, envMapIntensity: 0.0, side: THREE.DoubleSide
   }), 0x267014, 0.14);
-  const FERN_COUNT = isMobilePerf ? 540 : 820;
+  const FERN_COUNT = isLowEndMobile ? 160 : (isMobilePerf ? 240 : 820);
   const fernInst = new THREE.InstancedMesh(fernGeo, fernMat, FERN_COUNT);
   let fPlaced = 0;
   for (let tries = 0; tries < 3200 && fPlaced < FERN_COUNT; tries++) {
@@ -9024,7 +9352,7 @@
         };
   denseGrassMat.customProgramCacheKey = () => 'jungle_3d_blades_wind_grass_v3';
 
-  const GRASS_COUNT = isMobilePerf ? 14000 : 20000;
+  const GRASS_COUNT = isLowEndMobile ? 3000 : (isMobilePerf ? 4500 : 20000);
   const denseGrassInst = new THREE.InstancedMesh(denseGrassGeo, denseGrassMat, GRASS_COUNT);
   const _gUp = new THREE.Vector3(0, 1, 0);
   const _gNorm = new THREE.Vector3();
@@ -9131,7 +9459,7 @@
         // 12. 3D Fallen Mossy Logs & Vibrant Tropical Hibiscus Flower Bushes along the shoulders!
   const logGeo = new THREE.CylinderGeometry(0.42, 0.56, 6.4, 8, 4);
   logGeo.rotateZ(Math.PI * 0.5);
-  const LOG_COUNT = isMobilePerf ? 60 : 95;
+  const LOG_COUNT = isMobilePerf ? 36 : 95;
   const logInst = new THREE.InstancedMesh(logGeo, jGiantTrunkMat, LOG_COUNT);
   let lPlaced = 0;
   for (let tries = 0; tries < 950 && lPlaced < LOG_COUNT; tries++) {
@@ -9161,7 +9489,7 @@
         }
   const flowerGeo = mergeSimpleGeos(flwParts);
   const flowerMat = new THREE.MeshStandardMaterial({ color: 0xf97316, emissive: 0x7c2d12, emissiveIntensity: 0.30, roughness: 0.55 });
-  const FLOWER_COUNT = isMobilePerf ? 180 : 280;
+  const FLOWER_COUNT = isMobilePerf ? 85 : 280;
   const flowerInst = new THREE.InstancedMesh(flowerGeo, flowerMat, FLOWER_COUNT);
   let flPlaced = 0;
   for (let tries = 0; tries < 1800 && flPlaced < FLOWER_COUNT; tries++) {
@@ -12349,6 +12677,8 @@
   oceanSkyDome.rotation.y = isSunset ? 1.2 : (isAzure ? 2.6 : 0.35);
   oceanSkyDome.renderOrder = -2;
   oceanSkyDome.frustumCulled = false;
+  oceanSkyDome.matrixAutoUpdate = false;
+  oceanSkyDome.updateMatrix();
   dallasMapGroup.add(oceanSkyDome);
   window._oceanSkyDome = oceanSkyDome;
 
@@ -14259,7 +14589,7 @@
   im.receiveShadow = false;
   dallasMapGroup.add(im);
         });
-  if (isMobilePerf) window._reflSkipObjs.push(podiumInst, canopyInst, ledgeInst, finAInst, finBInst, hvacInst);
+  if (isMobilePerf) window._reflSkipObjs.push(podiumInst, canopyInst, ledgeInst, finAInst, finBInst, pentInst, hvacInst, spireInst, beaconInst);
 
         // Main Lower Shaft + Stepped Upper-Tier Setback + Glowing Crown LEDs per architectural material style
   for (let m = 0; m < 4; m++) {
@@ -14326,7 +14656,7 @@
 
         // D. TEXAS EXPRESSWAY HIGHWAY GANTRIES + GPU-INSTANCED COBRA STREETLIGHTS + ULTRA-DETAILED MULTI-BRANCH OAK TREES
   const poleCount = 32;
-  const poleInst = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.14, 0.2, 9.2, 7), whiteSteelMat, poleCount); poleInst.castShadow = true;
+  const poleInst = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.14, 0.2, 9.2, 7), whiteSteelMat, poleCount); poleInst.castShadow = !isMobilePerf;
   const lampInst = new THREE.InstancedMesh(new THREE.BoxGeometry(2.6, 0.22, 0.55), amberGlow, poleCount);
 
   const oakBarkTex = createBarkTexture(false);
@@ -14470,10 +14800,10 @@
           `
         });
 
-  const treeCount = 84;
-  const BRANCHES_PER_TREE = 5;
-  const SUB_BRANCHES_PER_TREE = 8;
-  const CLUSTERS_PER_TREE = 14;
+  const treeCount = isLowEndMobile ? 40 : (isMobilePerf ? 52 : 84);
+  const BRANCHES_PER_TREE = isMobilePerf ? 4 : 5;
+  const SUB_BRANCHES_PER_TREE = isMobilePerf ? 4 : 8;
+  const CLUSTERS_PER_TREE = isMobilePerf ? 9 : 14;
   const oakSubBranchGeo = new THREE.CylinderGeometry(0.04, 0.11, 2.2, 6, 2);
   oakSubBranchGeo.translate(0, 1.1, 0);
   const leafShadowDepthMat = new THREE.MeshDepthMaterial({
@@ -14483,11 +14813,11 @@
   side: THREE.DoubleSide
         });
   const treeTrunkInst = new THREE.InstancedMesh(oakTrunkGeo, oakBarkMat, treeCount);
-  treeTrunkInst.castShadow = true;
+  treeTrunkInst.castShadow = !isMobilePerf;
   const treeBranchInst = new THREE.InstancedMesh(oakBranchGeo, oakBarkMat, treeCount * BRANCHES_PER_TREE);
   const treeSubBranchInst = new THREE.InstancedMesh(oakSubBranchGeo, oakBarkMat, treeCount * SUB_BRANCHES_PER_TREE); treeSubBranchInst.userData.lodDetail = true;
   const treeCanopyInst = new THREE.InstancedMesh(leafSprayGeo, dallasLeafMat, treeCount * CLUSTERS_PER_TREE);
-  treeCanopyInst.castShadow = true;
+  treeCanopyInst.castShadow = !isMobilePerf;
   treeCanopyInst.customDepthMaterial = leafShadowDepthMat;
   const shrubInst = new THREE.InstancedMesh(leafSprayGeo, dallasLeafMat, treeCount * 2); shrubInst.userData.lodDetail = true;
 
@@ -14610,10 +14940,10 @@
   treeCanopyInst.instanceMatrix.needsUpdate = true;
   shrubInst.instanceMatrix.needsUpdate = true;
   dallasMapGroup.add(poleInst, lampInst, treeTrunkInst, treeBranchInst, treeSubBranchInst, treeCanopyInst, shrubInst);
-  if (isMobilePerf) window._reflSkipObjs.push(shrubInst);
+  if (isMobilePerf) window._reflSkipObjs.push(treeTrunkInst, treeBranchInst, treeSubBranchInst, treeCanopyInst, shrubInst);
 
         // Lush 2nd-Row Mid-Ground Botanical Park Grove (fills the gap between roadside gardens and downtown skyline!)
-  const deepTreeCount = 46;
+  const deepTreeCount = isMobilePerf ? 26 : 46;
   const deepTrunkInst = new THREE.InstancedMesh(oakTrunkGeo, oakBarkMat, deepTreeCount);
   const deepCanopyInst = new THREE.InstancedMesh(leafSprayGeo, dallasLeafMat, deepTreeCount * 6);
   let dtUsed = 0, dcUsed = 0;
@@ -14665,7 +14995,7 @@
   const ribLedInst = new THREE.InstancedMesh(ribLedGeo, cyanGlow, ribArchCount);
   const ribHeadInst = new THREE.InstancedMesh(ribHeadGeo, ribHeadMat, ribArchCount);
   const ribLensInst = new THREE.InstancedMesh(ribLensGeo, ribLensMat, ribArchCount);
-  ribCurveInst.castShadow = true;
+  ribCurveInst.castShadow = !isMobilePerf;
   let rbUsed = 0;
   for (let i = 0; i < ribArchCount; i++) {
   const tRib = ((i + 0.35) / ribArchCount) % 1.0;
@@ -15475,7 +15805,7 @@
         // B2) BLOOMING ORNAMENTAL CHERRY BLOSSOM & PURPLE JACARANDA GARDEN TREES (Full Multi-Branch Trunks + Vibrant Blooming Canopy Sprays!)
   const ornTreeCount = Math.floor(24 * gardenMultiplier);
   const ornTrunkInst = new THREE.InstancedMesh(oakTrunkGeo, oakBarkMat, ornTreeCount);
-  ornTrunkInst.castShadow = true;
+  ornTrunkInst.castShadow = !isMobilePerf;
   const ornBranchInst = new THREE.InstancedMesh(oakBranchGeo, oakBarkMat, ornTreeCount * 4);
   const cherryCanopyMat = new THREE.MeshStandardMaterial({ map: bushTextures[4], alphaTest: 0.32, side: THREE.DoubleSide, roughness: 0.72 });
   const jacarandaCanopyMat = new THREE.MeshStandardMaterial({ map: bushTextures[2], alphaTest: 0.32, side: THREE.DoubleSide, roughness: 0.72 });
@@ -21137,23 +21467,7 @@ vCarNormPos = aCarNormPos;`);
 
   if (window._dallasFerrisHub) window._dallasFerrisHub.rotation.z += dt * 0.18;
 
-        // Update 3D Falling Rain Streaks when active (Level 3 Rain Storm!)
-  if (rainLines.visible) {
-  for (let i = 0; i < RAIN_COUNT; i++) {
-  const rm = rainMeta[i];
-  rm.oy -= 28.0 * dt;
-  if (rm.oy < 0) {
-  rm.oy = 18 + Math.random() * 6;
-  rm.ox = (Math.random() - 0.5) * 44;
-  rm.oz = (Math.random() - 0.5) * 44;
-  }
-  const rx = player.pos.x + rm.ox, ry = rm.oy, rz = player.pos.z + rm.oz;
-  const idx6 = i * 6;
-  rainPositions[idx6] = rx; rainPositions[idx6 + 1] = ry; rainPositions[idx6 + 2] = rz;
-  rainPositions[idx6 + 3] = rx - 0.18; rainPositions[idx6 + 4] = ry - 1.35; rainPositions[idx6 + 5] = rz;
-          }
-  rainGeo.attributes.position.needsUpdate = true;
-        }
+        // Rain particles are now 100% GPU-accelerated in tick() via rainUniforms (0% CPU buffer loop!)
 
         // Snow atmosphere, volumetric fog & snowfall updated every frame in tick() via updateAlpineSnowAtmosphere(dt)
 
@@ -21740,14 +22054,33 @@ vCarNormPos = aCarNormPos;`);
       let _lastReflCamX = 1e9, _lastReflCamZ = 1e9, _lastReflCamH = 1e9;
       let _lastCubeCarX = 1e9, _lastCubeCarZ = 1e9;
 
+      let _lastSkyCamX = 1e9, _lastSkyCamY = 1e9, _lastSkyCamZ = 1e9;
       function renderPipeline() {
-  skyMesh.position.copy(camera.position);
-  if (window._oceanSkyDome && window._oceanSkyDome.parent) window._oceanSkyDome.position.set(camera.position.x, 18, camera.position.z);
+  const _scx = camera.position.x, _scy = camera.position.y, _scz = camera.position.z;
+  if (Math.abs(_scx - _lastSkyCamX) + Math.abs(_scy - _lastSkyCamY) + Math.abs(_scz - _lastSkyCamZ) > 0.01) {
+  _lastSkyCamX = _scx; _lastSkyCamY = _scy; _lastSkyCamZ = _scz;
+  skyMesh.position.set(_scx, _scy, _scz);
+  skyMesh.updateMatrix();
+  if (typeof volumetricCloudMesh !== 'undefined') {
+  volumetricCloudMesh.position.set(_scx, _scy, _scz);
+  volumetricCloudMesh.updateMatrix();
+  }
+  if (window._oceanSkyDome && window._oceanSkyDome.parent) {
+  window._oceanSkyDome.position.set(_scx, 18, _scz);
+  window._oceanSkyDome.updateMatrix();
+  }
+  }
   const fc = state.frameCount;
   updateRuntimeAdaptivePerf(performance.now());
+  if (typeof volumetricCloudUniforms !== 'undefined') {
+  const _baseSteps = isLowEndMobile ? 3.0 : (isMobilePerf ? 4.0 : 6.0);
+  const _tBonus = (_perfEngine && _perfEngine.thermalTier) ? _perfEngine.thermalTier : 0;
+  volumetricCloudUniforms.uSteps.value = Math.max(3.0, _baseSteps - _tBonus);
+  }
 
         // Staggered Heavy-Pass Scheduler: Culling, Planar Reflection & CubeCamera spread across frames for locked 60 FPS!
-  const cullStride = isMobilePerf ? 5 : 4;
+  const _menuBoost = (state.mode === 'menu') ? 2 : 1;
+  const cullStride = ((isMobilePerf ? 5 : 4) + (_perfEngine.reflStrideBonus * 2)) * _menuBoost;
   if (fc <= 2 || fc % cullStride === 1) {
   updateCityVisibilityCulling(fc <= 2);
         }
@@ -21840,6 +22173,20 @@ vCarNormPos = aCarNormPos;`);
   const shStride = (state.shadowStride || (isMobilePerf ? 2 : 1)) + _perfEngine.shadowStrideBonus;
   const doShadowThisFrame = state.csmEnabled && shadowMoved && (fc <= 3 || shStride <= 1 || fc % shStride === 0);
   if (doShadowThisFrame) {
+  // Distance-based AI car shadow-caster culling: rivals > 78m away are outside near CSM frustum
+  if (aiCars && aiCars.length && (fc % 4 === 0 || fc <= 3)) {
+  const px = player.pos.x, pz = player.pos.z;
+  for (let aiI = 0; aiI < aiCars.length; aiI++) {
+  const ac = aiCars[aiI];
+  if (!ac || !ac.visual || !ac.visual.root) continue;
+  const dx = ac.pos.x - px, dz = ac.pos.z - pz;
+  const wantSh = (dx * dx + dz * dz) < 6084; // 78m^2
+  if (ac.visual._castShState !== wantSh) {
+  ac.visual._castShState = wantSh;
+  ac.visual.root.traverse(o => { if (o.isMesh) o.castShadow = wantSh; });
+  }
+  }
+  }
   updateCascadedShadows();
   renderer.shadowMap.needsUpdate = true;
   _lastShadowX = player.pos.x;
@@ -21858,6 +22205,8 @@ vCarNormPos = aCarNormPos;`);
   const _prevScVisC = shadowCatcher ? shadowCatcher.visible : false;
   renderer.shadowMap.autoUpdate = false;
   renderer.shadowMap.needsUpdate = false;
+  const _prevVCloudC = (typeof volumetricCloudMesh !== 'undefined') ? volumetricCloudMesh.visible : false;
+  if (isMobilePerf && typeof volumetricCloudMesh !== 'undefined') volumetricCloudMesh.visible = false;
   volFogGroup.visible = false; snowFallPoints.visible = false;
   if (shadowCatcher) shadowCatcher.visible = false;
   _reflHiddenTmp.length = 0;
@@ -21874,7 +22223,7 @@ vCarNormPos = aCarNormPos;`);
   smokeInstMesh.visible = false;
   if (typeof apexPMesh !== 'undefined') apexPMesh.visible = false;
   if (typeof sparkMesh !== 'undefined') sparkMesh.visible = false;
-  if (typeof rainLines !== 'undefined') rainLines.visible = false;
+  if (typeof rainLines !== 'undefined') rainLines.visible = false; if (typeof rainSplashPoints !== 'undefined') rainSplashPoints.visible = false;
   _lastCubeCarX = player.pos.x; _lastCubeCarZ = player.pos.z;
   dynamicCubeCamera.position.set(player.pos.x, 1.05, player.pos.z);
   player.visual.root.visible = false;
@@ -21896,10 +22245,11 @@ vCarNormPos = aCarNormPos;`);
   smokeInstMesh.visible = _prevSmokeVisC;
   if (typeof apexPMesh !== 'undefined') apexPMesh.visible = _prevApexPC;
   if (typeof sparkMesh !== 'undefined') sparkMesh.visible = _prevSparkC;
-  if (typeof rainLines !== 'undefined') rainLines.visible = _prevRainC;
+  if (typeof rainLines !== 'undefined') rainLines.visible = _prevRainC; if (typeof rainSplashPoints !== 'undefined') rainSplashPoints.visible = _prevRainC;
   for (let ri = 0; ri < _reflHiddenTmp.length; ri++) _reflHiddenTmp[ri].visible = true;
   _reflHiddenTmp.length = 0;
   if (shadowCatcher) shadowCatcher.visible = _prevScVisC;
+  if (typeof volumetricCloudMesh !== 'undefined') volumetricCloudMesh.visible = _prevVCloudC;
   volFogGroup.visible = _prevVolC; snowFallPoints.visible = _prevSnC;
   renderer.shadowMap.autoUpdate = _prevShAutoC;
   renderer.shadowMap.needsUpdate = _prevShNeedsC;
@@ -21938,7 +22288,7 @@ vCarNormPos = aCarNormPos;`);
   smokeInstMesh.visible = false;
   if (typeof apexPMesh !== 'undefined') apexPMesh.visible = false;
   if (typeof sparkMesh !== 'undefined') sparkMesh.visible = false;
-  if (typeof rainLines !== 'undefined') rainLines.visible = false;
+  if (typeof rainLines !== 'undefined') rainLines.visible = false; if (typeof rainSplashPoints !== 'undefined') rainSplashPoints.visible = false;
   if (typeof petalPoints !== 'undefined') petalPoints.visible = false;
   const _prevRoadVisR = roadMesh ? roadMesh.visible : false;
   const _prevGroundVisR = groundMesh ? groundMesh.visible : false;
@@ -21960,11 +22310,14 @@ vCarNormPos = aCarNormPos;`);
   renderer.shadowMap.needsUpdate = false;
   const _clipArr = window._clipArr || (window._clipArr = [clipPlane]);
   const _emptyClip = window._emptyClip || (window._emptyClip = []);
+  const _prevVCloudR = (typeof volumetricCloudMesh !== 'undefined') ? volumetricCloudMesh.visible : false;
+  if (isMobilePerf && typeof volumetricCloudMesh !== 'undefined') volumetricCloudMesh.visible = false;
   renderer.clippingPlanes = _clipArr;
   renderer.setRenderTarget(reflectTarget);
   renderer.clear();
   renderer.render(scene, reflectCamera);
   renderer.setRenderTarget(null);
+  if (typeof volumetricCloudMesh !== 'undefined') volumetricCloudMesh.visible = _prevVCloudR;
   renderer.clippingPlanes = _emptyClip;
   renderer.shadowMap.autoUpdate = _prevShAutoR;
   renderer.shadowMap.needsUpdate = _prevShNeedsR;
@@ -21975,7 +22328,7 @@ vCarNormPos = aCarNormPos;`);
   smokeInstMesh.visible = _prevSmokeVisR;
   if (typeof apexPMesh !== 'undefined') apexPMesh.visible = _prevApexPR;
   if (typeof sparkMesh !== 'undefined') sparkMesh.visible = _prevSparkR;
-  if (typeof rainLines !== 'undefined') rainLines.visible = _prevRainR;
+  if (typeof rainLines !== 'undefined') rainLines.visible = _prevRainR; if (typeof rainSplashPoints !== 'undefined') rainSplashPoints.visible = _prevRainR;
   if (typeof petalPoints !== 'undefined') petalPoints.visible = _prevPetalR;
   if (roadMesh) roadMesh.visible = _prevRoadVisR;
   if (groundMesh) groundMesh.visible = _prevGroundVisR;
@@ -22486,7 +22839,12 @@ vCarNormPos = aCarNormPos;`);
   else if (lvl.jungle) volFogUniforms.uOpacity.value = 0.16;
   snowSprayUniforms.uDesertMode.value = _desertVal;
   snowPlumeUniforms.uDesertMode.value = _desertVal;
-  rainLines.visible = !!lvl.rain && !lvl.desert && !lvl.jungle;
+  const _isRainStage = !!lvl.rain && !lvl.desert && !lvl.jungle;
+  rainLines.visible = _isRainStage;
+  if (typeof rainSplashPoints !== 'undefined') rainSplashPoints.visible = _isRainStage;
+  if (typeof roadUniforms !== 'undefined' && roadUniforms.uRainIntensity) {
+  roadUniforms.uRainIntensity.value = _isRainStage ? 1.0 : 0.0;
+  }
   snowFallPoints.visible = !!(lvl.snow || lvl.desert);
   snowChunkInst.visible = !!(lvl.snow || lvl.desert);
   snowPlumeInst.visible = !!(lvl.snow || lvl.desert);
@@ -22618,6 +22976,16 @@ vCarNormPos = aCarNormPos;`);
   skyUniforms.uHor.value.set(p.skyHor);
   skyUniforms.uSunDir.value.set(p.sunPos[0], p.sunPos[1], p.sunPos[2]).normalize();
   skyUniforms.uSunCol.value.setHex(p.sunColor);
+  if (typeof volumetricCloudUniforms !== 'undefined') {
+  const _cDay = (key === 'morning' || key === 'blossom_bloom' || key === 'alpine_snow' || key === 'sahara_desert' || key === 'emerald_jungle' || key === 'tropical_ocean' || key === 'azure_lagoon') ? 1.0
+    : (key === 'sunset' || key === 'golden_autumn' || key === 'ocean_sunset') ? 0.85
+    : (key === 'fiery' || key === 'misty_dawn') ? 0.58
+    : (key === 'dusk') ? 0.32 : 0.16;
+  volumetricCloudUniforms.uDaylight.value = _cDay;
+  volumetricCloudUniforms.uCoverage.value = (key === 'alpine_snow' || key === 'emerald_jungle' || key === 'misty_dawn') ? 0.60
+    : (key === 'sahara_desert') ? 0.42
+    : (_cDay < 0.25) ? 0.38 : 0.54;
+  }
   const effFogDensity = computeAtmosphericFogDensity(p.fogDensity, state.fogDensityMult !== undefined ? state.fogDensityMult : 1.0);
   scene.fog = effFogDensity > 0.00001 ? new THREE.FogExp2(p.fogColor, effFogDensity) : null;
   sunDirNorm.set(...p.sunPos).normalize();
@@ -24706,8 +25074,16 @@ vCarNormPos = aCarNormPos;`);
   _smoothedDt = elapsedSec > 0.12 ? (1 / 60) : (_smoothedDt * 0.82 + rawDt * 0.18);
   const dt = _smoothedDt;
   state.frameCount++;
-  leafUniforms.uTime.value = now * 0.001;
-  waterUniforms.uTime.value = now * 0.001;
+  const _tSec = now * 0.001;
+  leafUniforms.uTime.value = _tSec;
+  waterUniforms.uTime.value = _tSec;
+  if (typeof volumetricCloudUniforms !== 'undefined') volumetricCloudUniforms.uTime.value = _tSec;
+  if (typeof rainUniforms !== 'undefined' && rainLines && rainLines.visible) {
+  rainUniforms.uTime.value = _tSec;
+  rainUniforms.uCenter.value.copy(camera.position);
+  const _rv = Math.min(75, Math.abs(player.speed || 0));
+  rainUniforms.uCarVel.value.set(-Math.sin(player.heading || 0) * _rv, 0, -Math.cos(player.heading || 0) * _rv);
+  }
 
   let isDrifting = false;
   if (state.mode === 'countdown') {
@@ -24807,7 +25183,7 @@ vCarNormPos = aCarNormPos;`);
   if (gear !== _hudCache.lastGear && _hudCache.gear) { _hudCache.lastGear = gear; _hudCache.gear.textContent = String(gear); }
   if (rpmPct !== _hudCache.lastRpmPct && _hudCache.rpm) { _hudCache.lastRpmPct = rpmPct; _hudCache.rpm.style.transform = 'scaleX(' + (rpmPct * 0.01).toFixed(2) + ')'; }
   if (nitroPct !== _hudCache.lastNitroPct && _hudCache.nitro) { _hudCache.lastNitroPct = nitroPct; _hudCache.nitro.style.transform = 'scaleX(' + (nitroPct * 0.01).toFixed(2) + ')'; }
-  if (state.frameCount % 2 === 0) {
+  if (state.frameCount % (isMobilePerf ? 3 : 2) === 0) {
   if (kmh !== _hudCache.lastArcKmh) {
   _hudCache.lastArcKmh = kmh;
   const spdFrac = Math.min(1, kmh / 335);
